@@ -11,6 +11,7 @@ import AnalysisPanel from './components/AnalysisPanel';
 import ReferenceDrawer from './components/ReferenceDrawer';
 import HelpPanel from './components/HelpPanel';
 import ExercisePanel from './components/ExercisePanel';
+import BooleanSolver from './components/BooleanSolver';
 import { STARTER_LESSONS, NAND_EXAMPLE, cloneCircuit } from './lessons/starterLessons';
 import { SEQUENTIAL_PRESETS } from './lessons/sequentialPresets';
 import { countTransistors } from './engine/componentDefs';
@@ -62,8 +63,8 @@ export default function App() {
   const [domino, setDomino] = useState<DominoRun | null>(null);
   const [tps, setTps] = useState(100);
   const [clockRunning, setClockRunning] = useState(true);
-  const [dock, setDock] = useState<'none' | 'ref' | 'help' | 'ex'>('none');
-  const toggleDock = useCallback((d: 'ref' | 'help' | 'ex') => {
+  const [dock, setDock] = useState<'none' | 'ref' | 'help' | 'ex' | 'bool'>('none');
+  const toggleDock = useCallback((d: 'ref' | 'help' | 'ex' | 'bool') => {
     setDock((cur) => {
       const next = cur === d ? 'none' : d;
       // Keep the canvas usable on narrower screens: one side panel at a time.
@@ -143,6 +144,8 @@ export default function App() {
         toggleDock('ref');
       } else if ((e.key === 'e' || e.key === 'E') && !e.ctrlKey && !e.metaKey) {
         toggleDock('ex');
+      } else if ((e.key === 'k' || e.key === 'K') && !e.ctrlKey && !e.metaKey) {
+        toggleDock('bool');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -265,8 +268,9 @@ export default function App() {
             />
           )}
         </main>
-        {dock === 'ref' && <ReferenceDrawer onClose={() => setDock('none')} onLoadPreset={loadPreset} />}
+        {dock === 'ref' && <ReferenceDrawer onClose={() => setDock('none')} onLoadPreset={loadPreset} onOpenSolver={() => setDock('bool')} />}
         {dock === 'help' && <HelpPanel onClose={() => setDock('none')} onOpenReference={() => setDock('ref')} />}
+        {dock === 'bool' && <BooleanSolver onClose={() => setDock('none')} />}
         {dock === 'ex' && <ExercisePanel circuit={circuit} onLoadCircuit={replace} onLoadPreset={loadPreset} onClose={() => setDock('none')} />}
         <AnalysisPanel
           sim={sim}

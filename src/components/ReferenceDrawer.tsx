@@ -7,14 +7,16 @@ import { gateExpression } from '../engine/componentDefs';
 interface Props {
   onClose: () => void;
   onLoadPreset: (id: string) => void;
+  onOpenSolver?: () => void;
 }
 
-type TabId = 'gates' | 'ff' | 'excite' | 'counter';
+type TabId = 'gates' | 'ff' | 'excite' | 'counter' | 'bool';
 const TABS: { id: TabId; title: string; short: string }[] = [
   { id: 'gates', title: 'Cổng Logic cơ bản', short: '1 · Cổng Logic' },
   { id: 'ff', title: 'Bảng chân trị Flip-Flop', short: '2 · Flip-Flop' },
   { id: 'excite', title: 'Bảng chuyển đổi trạng thái (Bảng kích)', short: '3 · Bảng kích' },
   { id: 'counter', title: 'Mẹo nhanh Bộ đếm', short: '4 · Bộ đếm' },
+  { id: 'bool', title: 'Đại số Boolean', short: '5 · Đại số Boolean' },
 ];
 
 interface Entry {
@@ -310,7 +312,7 @@ function ModCalculator() {
 }
 
 // ------------------------------------------------------------------ entries
-function buildEntries(onLoadPreset: (id: string) => void): Entry[] {
+function buildEntries(onLoadPreset: (id: string) => void, onOpenSolver?: () => void): Entry[] {
   const gates: GateType[] = ['NOT', 'AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'];
   const preset = (id: string, label: string) => (
     <button className="btn mr-1 mt-1 text-[10.5px]" onClick={() => onLoadPreset(id)}>
@@ -546,13 +548,141 @@ function buildEntries(onLoadPreset: (id: string) => void): Entry[] {
       keywords: 'may tinh mod n calculator thiet ke bo dem',
       render: () => <ModCalculator />,
     },
+    {
+      id: 'bool-1',
+      tab: 'bool',
+      title: 'Hàm logic một biến (Bảng 2.7)',
+      keywords: 'ham mot bien bang 2.7 ham khong ham dao ham lap ham don vi',
+      render: () => (
+        <Table
+          headers={['Tên hàm', 'x = 0', 'x = 1', 'Thuật toán', 'Ghi chú']}
+          rows={[
+            ['Hàm không', '0', '0', 'y₀ = 0', 'Luôn bằng 0'],
+            ['Hàm đảo', '1', '0', <>y₁ = <OV key="x">x</OV></>, ''],
+            ['Hàm lặp', '0', '1', 'y₂ = x', ''],
+            ['Hàm đơn vị', '1', '1', <>y₃ = 1 = x + <OV key="x">x</OV></>, 'Luôn bằng 1'],
+          ]}
+          outCols={0}
+          noteCol
+        />
+      ),
+    },
+    {
+      id: 'bool-2',
+      tab: 'bool',
+      title: '16 hàm logic hai biến (Bảng 2.8)',
+      keywords: 'ham hai bien bang 2.8 piec cheffer nand nor xor xnor keo theo cam cung dau',
+      render: () => {
+        const row = (name: string, bits: string, f: ReactNode, note = '') => [name, ...bits.split(''), f, note];
+        return (
+          <>
+            <Table
+              headers={['Tên hàm', 'x₁x₂=11', '10', '01', '00', 'Thuật toán logic', 'Tên cổng']}
+              rows={[
+                row('Hàm không', '0000', 'y₀ = 0'),
+                row('Hàm Piec', '0001', <>y₁ = <OV key="a">x₁</OV>·<OV key="b">x₂</OV> = <OV key="c">x₁ + x₂</OV></>, 'NOR'),
+                row('Hàm cấm x₁', '0010', <>y₂ = <OV key="a">x₁</OV>·x₂</>),
+                row('Hàm đảo x₁', '0011', <>y₃ = <OV key="a">x₁</OV></>, 'NOT'),
+                row('Hàm cấm x₂', '0100', <>y₄ = x₁·<OV key="a">x₂</OV></>),
+                row('Hàm đảo x₂', '0101', <>y₅ = <OV key="a">x₂</OV></>, 'NOT'),
+                row('Hàm hoặc loại trừ', '0110', <>y₆ = x₁<OV key="a">x₂</OV> + <OV key="b">x₁</OV>x₂</>, 'XOR'),
+                row('Hàm Cheffer', '0111', <>y₇ = <OV key="a">x₁</OV> + <OV key="b">x₂</OV> = <OV key="c">x₁·x₂</OV></>, 'NAND'),
+                row('Hàm Và', '1000', 'y₈ = x₁·x₂', 'AND'),
+                row('Hàm cùng dấu', '1001', <>y₉ = x₁x₂ + <OV key="a">x₁</OV>·<OV key="b">x₂</OV></>, 'XNOR'),
+                row('Hàm lặp theo x₂', '1010', 'y₁₀ = x₂'),
+                row('Hàm kéo theo x₂', '1011', <>y₁₁ = <OV key="a">x₁</OV> + x₂</>),
+                row('Hàm lặp theo x₁', '1100', 'y₁₂ = x₁'),
+                row('Hàm kéo theo x₁', '1101', <>y₁₃ = x₁ + <OV key="a">x₂</OV></>),
+                row('Hàm Hoặc', '1110', 'y₁₄ = x₁ + x₂', 'OR'),
+                row('Hàm đơn vị', '1111', <>y₁₅ = (x₁ + <OV key="a">x₁</OV>)(x₂ + <OV key="b">x₂</OV>) = 1</>),
+              ]}
+              outCols={0}
+              noteCol
+            />
+            <Note>
+              Các hàm đối xứng qua trục giữa y₇ và y₈: y₀ = <OV>y₁₅</OV>, y₁ = <OV>y₁₄</OV>, … Với n biến có 2<sup>2ⁿ</sup> hàm khác nhau.
+            </Note>
+          </>
+        );
+      },
+    },
+    {
+      id: 'bool-laws',
+      tab: 'bool',
+      title: 'Các định luật cơ bản',
+      keywords: 'dinh luat de morgan hap thu phan phoi giao hoan ket hop dong thuan phu dinh kep',
+      render: () => (
+        <Table
+          headers={['Định luật', 'Dạng tổng (OR)', 'Dạng tích (AND)']}
+          rows={[
+            ['Đồng nhất', 'A + 0 = A', 'A·1 = A'],
+            ['Phần tử trung hòa', 'A + 1 = 1', 'A·0 = 0'],
+            ['Bất biến (lũy đẳng)', 'A + A = A', 'A·A = A'],
+            ['Bù', <>A + <OV key="a">A</OV> = 1</>, <>A·<OV key="a">A</OV> = 0</>],
+            ['Phủ định kép', <><OV key="a"><OV key="b">A</OV></OV> = A</>, ''],
+            ['Giao hoán', 'A + B = B + A', 'A·B = B·A'],
+            ['Kết hợp', '(A + B) + C = A + (B + C)', '(AB)C = A(BC)'],
+            ['Phân phối', 'A + BC = (A + B)(A + C)', 'A(B + C) = AB + AC'],
+            ['Hấp thu', 'A + AB = A', 'A(A + B) = A'],
+            ['Hấp thu mở rộng', <>A + <OV key="a">A</OV>B = A + B</>, <>A(<OV key="a">A</OV> + B) = AB</>],
+            ['De Morgan', <><OV key="a">A + B</OV> = <OV key="b">A</OV>·<OV key="c">B</OV></>, <><OV key="a">A·B</OV> = <OV key="b">A</OV> + <OV key="c">B</OV></>],
+            ['Dán (kề nhau)', <>AB + A<OV key="a">B</OV> = A</>, <>(A + B)(A + <OV key="a">B</OV>) = A</>],
+            ['Đồng thuận', <>AB + <OV key="a">A</OV>C + BC = AB + <OV key="b">A</OV>C</>, <>(A + B)(<OV key="a">A</OV> + C)(B + C) = (A + B)(<OV key="b">A</OV> + C)</>],
+          ]}
+          outCols={0}
+        />
+      ),
+    },
+    {
+      id: 'bool-canon',
+      tab: 'bool',
+      title: 'Dạng tổng chuẩn (minterm) & tích chuẩn (maxterm)',
+      keywords: 'tong chuan tich chuan minterm maxterm day du sigma pi',
+      render: () => (
+        <>
+          <Note>
+            <b className="text-slate-200">Tổng chuẩn đầy đủ:</b> chỉ xét tổ hợp có f = 1; trong mỗi tích, biến bằng 1 giữ nguyên, biến bằng 0 lấy đảo; f là tổng các tích.
+          </Note>
+          <Formula>
+            f = Σ<sub>ABC</sub>(2,3,7) = <OV>A</OV>B<OV>C</OV> + <OV>A</OV>BC + ABC
+          </Formula>
+          <Note>
+            <b className="text-slate-200">Tích chuẩn đầy đủ:</b> chỉ xét tổ hợp có f = 0; trong mỗi tổng, biến bằng 0 giữ nguyên, biến bằng 1 lấy đảo; f là tích các tổng.
+          </Note>
+          <Formula>
+            f = Π<sub>AB</sub>(0,2,3) = (A + B)(<OV>A</OV> + B)(<OV>A</OV> + <OV>B</OV>)
+          </Formula>
+          <Note>Ô “X” (tùy định) có thể coi là 0 hoặc 1 tùy theo cách giúp rút gọn tốt nhất. Thập phân của tổ hợp: X₃·2² + X₂·2¹ + X₁·2⁰ (biến đầu là bit lớn nhất).</Note>
+        </>
+      ),
+    },
+    {
+      id: 'bool-kmap',
+      tab: 'bool',
+      title: 'Bìa Karnaugh: cách lập & gom nhóm',
+      keywords: 'bia karnaugh kmap gom nhom ma gray o ke nhau doi xung',
+      render: () => (
+        <>
+          <ol className="list-decimal space-y-1 pl-4 text-[11.5px] text-slate-300">
+            <li>Hàm n biến → bảng 2ⁿ ô, mỗi ô ứng với một tổ hợp biến (ghi số thứ tự = giá trị thập phân).</li>
+            <li>Hàng/cột ghi theo mã Gray 00, 01, 11, 10 → hai ô cạnh nhau hoặc đối xứng chỉ khác nhau một biến.</li>
+            <li>Gom các ô 1 thành nhóm 2ᵏ ô hình chữ nhật (có thể vòng qua mép). Nhóm 2ᵏ ô loại được k biến.</li>
+            <li>Mỗi nhóm cho một tích: giữ lại các biến không đổi trong nhóm. f = tổng các tích (gom ô 0 thì được tích các tổng).</li>
+            <li>Ưu tiên nhóm lớn nhất, ít nhóm nhất; mỗi ô 1 phải được phủ ít nhất một lần; ô X dùng khi có lợi.</li>
+          </ol>
+          <button className="btn mr-1 mt-2 text-[10.5px]" onClick={() => onOpenSolver?.()}>
+            ▶ Mở bộ giải Đại số Boolean
+          </button>
+        </>
+      ),
+    },
   ];
 }
 
-export default function ReferenceDrawer({ onClose, onLoadPreset }: Props) {
+export default function ReferenceDrawer({ onClose, onLoadPreset, onOpenSolver }: Props) {
   const [tab, setTab] = useState<TabId>('gates');
   const [query, setQuery] = useState('');
-  const entries = useMemo(() => buildEntries(onLoadPreset), [onLoadPreset]);
+  const entries = useMemo(() => buildEntries(onLoadPreset, onOpenSolver), [onLoadPreset, onOpenSolver]);
   const q = norm(query.trim());
   const visible = q ? entries.filter((e) => norm(`${e.title} ${e.keywords}`).includes(q)) : entries.filter((e) => e.tab === tab);
 

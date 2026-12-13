@@ -25,8 +25,8 @@ interface Props {
   presets: PresetDef[];
   onLoadPreset: (id: string) => void;
   // docked panels
-  dock: 'none' | 'ref' | 'help' | 'ex';
-  onDock: (d: 'ref' | 'help' | 'ex') => void;
+  dock: 'none' | 'ref' | 'help' | 'ex' | 'bool';
+  onDock: (d: 'ref' | 'help' | 'ex' | 'bool') => void;
 }
 
 export default function TopHud(p: Props) {
@@ -103,6 +103,13 @@ export default function TopHud(p: Props) {
           title="Bài tập thực hành, vẽ giản đồ xung, đáp án (E)"
         >
           📝 Bài tập
+        </button>
+        <button
+          className={`btn border-[#8b7bff]/70 text-[#b8adff] ${p.dock === 'bool' ? 'btn-on' : ''}`}
+          onClick={() => p.onDock('bool')}
+          title="Giải & rút gọn hàm Boolean từng bước, bìa Karnaugh (K)"
+        >
+          🧮 Đại số Boolean
         </button>
       </div>
 

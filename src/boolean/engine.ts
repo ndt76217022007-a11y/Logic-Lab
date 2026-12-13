@@ -635,3 +635,241 @@ export function parseIndexList(src: string, max: number): number[] {
   }
   return [...out].sort((x, y) => x - y);
 }
+
+// ------------------------------------------------------------------ algebraic simplification, one law per line
+export interface AlgLine {
+  expr: Node;
+  law: string;
+}
+export interface AlgResult {
+  lines: AlgLine[];
+  final: Node;
+  /** Same number of terms and literals as the K-map / QM minimum. */
+  minimal: boolean;
+  /** Why the trace stopped early, if it did. */
+  stopped?: string;
+}
+
+type Lit = { v: string; neg: boolean };
+const keyOf = (n: Node): string => toText(flatten(n));
+const isLit = (n: Node) => n.t === 'var' || (n.t === 'not' && n.a.t === 'var');
+const complementKey = (n: Node) => keyOf(n.t === 'not' ? n.a : { t: 'not', a: n });
+
+const LAW = {
+  orComp: 'Luật bù: A + Ā = 1',
+  andComp: 'Luật bù: A·Ā = 0',
+  orIdem: 'Luật lũy đẳng: A + A = A',
+  andIdem: 'Luật lũy đẳng: A·A = A',
+  or1: 'Phần tử trung hòa: A + 1 = 1',
+  or0: 'Luật đồng nhất: A + 0 = A',
+  and0: 'Phần tử trung hòa: A·0 = 0',
+  and1: 'Luật đồng nhất: A·1 = A',
+  orAbs: 'Luật hấp thu: A + A·B = A',
+  andAbs: 'Luật hấp thu: A·(A + B) = A',
+  not: 'Phủ định hằng: 0̄ = 1, 1̄ = 0',
+  dist: 'Luật phân phối (khai triển): A·(B + C) = A·B + A·C',
+  combine: 'Luật dán: X·Y + X·Ȳ = X·(Y + Ȳ) = X',
+  extAbs: 'Hấp thu mở rộng: A + Ā·B = A + B',
+  consensus: 'Định lý đồng thuận: AB + ĀC + BC = AB + ĀC',
+};
+
+/** Apply the first local law found (innermost first). Returns null when none applies. */
+function rewriteOnce(n: Node): { node: Node; law: string } | null {
+  if (n.t === 'and' || n.t === 'or' || n.t === 'not') {
+    const kids = n.t === 'not' ? [n.a] : n.xs;
+    for (let i = 0; i < kids.length; i++) {
+      const r = rewriteOnce(kids[i]);
+      if (r) {
+        if (n.t === 'not') return { node: { t: 'not', a: r.node }, law: r.law };
+        const xs = [...n.xs];
+        xs[i] = r.node;
+        return { node: flatten({ t: n.t, xs }), law: r.law };
+      }
+    }
+  }
+  if (n.t === 'not' && n.a.t === 'const') return { node: { t: 'const', v: n.a.v ? 0 : 1 }, law: LAW.not };
+  if (n.t !== 'and' && n.t !== 'or') return null;
+  const isOr = n.t === 'or';
+  const xs = n.xs;
+  const single = (list: Node[]): Node => (list.length === 0 ? { t: 'const', v: isOr ? 0 : 1 } : list.length === 1 ? list[0] : { t: n.t, xs: list });
+  const keys = xs.map(keyOf);
+  // complement pair → 1 (OR) / 0 (AND)
+  for (let i = 0; i < xs.length; i++)
+    for (let j = 0; j < xs.length; j++)
+      if (i !== j && complementKey(xs[i]) === keys[j]) {
+        const rest = xs.filter((_, k) => k !== i && k !== j);
+        const c: Node = { t: 'const', v: isOr ? 1 : 0 };
+        return { node: single([...rest.slice(0, Math.min(i, j)), c, ...rest.slice(Math.min(i, j))]), law: isOr ? LAW.orComp : LAW.andComp };
+      }
+  // idempotent
+  for (let i = 0; i < xs.length; i++)
+    for (let j = i + 1; j < xs.length; j++)
+      if (keys[i] === keys[j]) return { node: single(xs.filter((_, k) => k !== j)), law: isOr ? LAW.orIdem : LAW.andIdem };
+  // constants
+  const dom = xs.findIndex((x) => x.t === 'const' && x.v === (isOr ? 1 : 0));
+  if (dom >= 0) return { node: { t: 'const', v: isOr ? 1 : 0 }, law: isOr ? LAW.or1 : LAW.and0 };
+  const neu = xs.findIndex((x) => x.t === 'const');
+  if (neu >= 0) return { node: single(xs.filter((_, k) => k !== neu)), law: isOr ? LAW.or0 : LAW.and1 };
+  // absorption: A + A·B = A   /   A·(A + B) = A
+  const inner = isOr ? 'and' : 'or';
+  for (let i = 0; i < xs.length; i++)
+    for (let j = 0; j < xs.length; j++) {
+      const y = xs[j];
+      if (i === j || y.t !== inner) continue;
+      if (y.xs.some((z) => keyOf(z) === keys[i])) return { node: single(xs.filter((_, k) => k !== j)), law: isOr ? LAW.orAbs : LAW.andAbs };
+    }
+  return null;
+}
+
+/** Distribute the first AND that contains an OR: A(B + C) → AB + AC. */
+function distributeOnce(n: Node): Node | null {
+  if (n.t === 'or' || n.t === 'and' || n.t === 'not') {
+    const kids = n.t === 'not' ? [n.a] : n.xs;
+    for (let i = 0; i < kids.length; i++) {
+      const r = distributeOnce(kids[i]);
+      if (r) {
+        if (n.t === 'not') return { t: 'not', a: r };
+        const xs = [...n.xs];
+        xs[i] = r;
+        return flatten({ t: n.t, xs });
+      }
+    }
+  }
+  if (n.t !== 'and') return null;
+  const k = n.xs.findIndex((x) => x.t === 'or');
+  if (k < 0) return null;
+  const others = n.xs.filter((_, i) => i !== k);
+  const or = n.xs[k] as { t: 'or'; xs: Node[] };
+  return flatten({ t: 'or', xs: or.xs.map((term) => ({ t: 'and', xs: [...others.slice(0, k), term, ...others.slice(k)] })) });
+}
+
+function toTerms(n: Node): Lit[][] | null {
+  const lit = (x: Node): Lit | null => (x.t === 'var' ? { v: x.name, neg: false } : x.t === 'not' && x.a.t === 'var' ? { v: x.a.name, neg: true } : null);
+  const term = (x: Node): Lit[] | null => {
+    if (isLit(x)) return [lit(x)!];
+    if (x.t === 'and' && x.xs.every(isLit)) return x.xs.map((y) => lit(y)!);
+    return null;
+  };
+  if (n.t === 'or') {
+    const ts = n.xs.map(term);
+    return ts.every(Boolean) ? (ts as Lit[][]) : null;
+  }
+  const t = term(n);
+  return t ? [t] : null;
+}
+
+function fromTerms(ts: Lit[][]): Node {
+  const prod = (t: Lit[]): Node => {
+    const xs: Node[] = t.map((l) => (l.neg ? { t: 'not', a: { t: 'var', name: l.v } } : { t: 'var', name: l.v }));
+    return xs.length === 0 ? { t: 'const', v: 1 } : xs.length === 1 ? xs[0] : { t: 'and', xs };
+  };
+  return sumOf(ts.map(prod));
+}
+
+const lk = (l: Lit) => (l.neg ? '!' : '') + l.v;
+const has = (t: Lit[], l: Lit) => t.some((x) => x.v === l.v && x.neg === l.neg);
+const subset = (a: Lit[], b: Lit[]) => a.every((l) => has(b, l));
+
+/** One SOP-level law between terms. */
+function termRewrite(ts: Lit[][]): { terms: Lit[][]; law: string } | null {
+  // absorption between terms: X + XY = X
+  for (let i = 0; i < ts.length; i++)
+    for (let j = 0; j < ts.length; j++)
+      if (i !== j && ts[i].length <= ts[j].length && subset(ts[i], ts[j]) && !(ts[i].length === ts[j].length && j < i))
+        return { terms: ts.filter((_, k) => k !== j), law: LAW.orAbs };
+  // combining: XY + XȲ = X
+  for (let i = 0; i < ts.length; i++)
+    for (let j = i + 1; j < ts.length; j++) {
+      if (ts[i].length !== ts[j].length) continue;
+      const diff = ts[i].filter((l) => !has(ts[j], l));
+      if (diff.length !== 1) continue;
+      const d = diff[0];
+      if (!has(ts[j], { v: d.v, neg: !d.neg })) continue;
+      const merged = ts[i].filter((l) => l.v !== d.v);
+      const out = [...ts];
+      out[i] = merged;
+      out.splice(j, 1);
+      return { terms: out, law: LAW.combine };
+    }
+  // extended absorption: R·l + R·l̄·Q = R·l + R·Q
+  for (let i = 0; i < ts.length; i++)
+    for (let j = 0; j < ts.length; j++) {
+      if (i === j) continue;
+      for (const l of ts[i]) {
+        const R = ts[i].filter((x) => lk(x) !== lk(l));
+        const nl = { v: l.v, neg: !l.neg };
+        if (has(ts[j], nl) && subset(R, ts[j])) {
+          const out = [...ts];
+          out[j] = ts[j].filter((x) => lk(x) !== lk(nl));
+          return { terms: out, law: LAW.extAbs };
+        }
+      }
+    }
+  // consensus: x·P + x̄·Q + P·Q·… → drop the third term
+  for (let i = 0; i < ts.length; i++)
+    for (let j = 0; j < ts.length; j++) {
+      if (i === j) continue;
+      for (const l of ts[i]) {
+        if (l.neg || !has(ts[j], { v: l.v, neg: true })) continue;
+        const P = ts[i].filter((x) => x.v !== l.v);
+        const Q = ts[j].filter((x) => x.v !== l.v);
+        if (P.some((p) => has(Q, { v: p.v, neg: !p.neg }))) continue;
+        const PQ = [...P, ...Q.filter((q) => !has(P, q))];
+        for (let k = 0; k < ts.length; k++)
+          if (k !== i && k !== j && subset(PQ, ts[k])) return { terms: ts.filter((_, z) => z !== k), law: LAW.consensus };
+      }
+    }
+  return null;
+}
+
+/**
+ * Step-by-step simplification with the named laws of Boolean algebra:
+ * local laws inside each bracket → distribution (expand) → laws between
+ * terms (absorption, combining, extended absorption, consensus).
+ * Every line is checked against the truth table.
+ */
+export function simplifyAlgebraically(start: Node, vars: string[], minimalSOP: Node, maxLines = 80): AlgResult {
+  const want = truthValues(start, vars).join('');
+  const same = (n: Node) => truthValues(n, vars).join('') === want;
+  const lines: AlgLine[] = [];
+  let cur = flatten(start);
+  let stopped: string | undefined;
+  const push = (node: Node, law: string) => {
+    cur = flatten(node);
+    lines.push({ expr: cur, law });
+  };
+  for (let guard = 0; guard < maxLines; guard++) {
+    const r = rewriteOnce(cur);
+    if (r) {
+      push(r.node, r.law);
+      continue;
+    }
+    const terms = toTerms(cur);
+    if (!terms) {
+      const d = distributeOnce(cur);
+      if (!d) break;
+      const size = d.t === 'or' ? d.xs.length : 1;
+      if (size > 32) {
+        stopped = 'Khai triển ra quá nhiều số hạng — nên dùng bìa Karnaugh.';
+        break;
+      }
+      push(d, LAW.dist);
+      continue;
+    }
+    const t = termRewrite(terms);
+    if (!t) break;
+    push(fromTerms(t.terms), t.law);
+  }
+  if (lines.length >= maxLines) stopped = `Dừng sau ${maxLines} bước.`;
+  if (lines.some((l) => !same(l.expr))) {
+    return { lines: [], final: start, minimal: false, stopped: 'Lỗi nội bộ: một bước không tương đương — đã ẩn phần này.' };
+  }
+  const cost = (n: Node) => {
+    const ts = toTerms(n);
+    return ts ? [ts.length, ts.reduce((s, x) => s + x.length, 0)] : [Infinity, Infinity];
+  };
+  const [a1, a2] = cost(cur);
+  const [b1, b2] = cost(minimalSOP);
+  const isConst = cur.t === 'const' && minimalSOP.t === 'const';
+  return { lines, final: cur, minimal: isConst || (a1 <= b1 && a2 <= b2), stopped };
+}

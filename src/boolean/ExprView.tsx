@@ -23,7 +23,8 @@ function render(n: Node, parent: Node['t'] | 'top'): ReactNode {
       return <Bar>{render(n.a, 'top')}</Bar>;
     case 'and': {
       const multi = n.xs.some((x) => (x.t === 'var' && x.name.length > 1) || (x.t === 'not' && x.a.t === 'var' && x.a.name.length > 1));
-      const dot = multi || !n.xs.every(simple);
+      // B·1 must not read as "B1": always show the dot next to a constant
+      const dot = multi || !n.xs.every(simple) || n.xs.some((x) => x.t === 'const');
       return (
         <>
           {n.xs.map((x, i) => (

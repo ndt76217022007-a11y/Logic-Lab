@@ -15,6 +15,7 @@ import {
   parseIndexList,
   productOf,
   solve,
+  simplifyAlgebraically,
   sortVars,
   sumOf,
   toNNF,
@@ -133,6 +134,15 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
   }, [mode, expr, listN, listNames, listKind, listTerms, listDc, table]);
 
   const sol = useMemo(() => (problem.ok ? solve(problem.vars, problem.values) : null), [problem]);
+
+  /** Step 2: simplify with the named laws, from the expression (or from the canonical Σ form). */
+  const alg = useMemo(() => {
+    if (!problem.ok || !sol) return null;
+    if (problem.nnf) return { from: 'expr' as const, start: problem.nnf.node, ...simplifyAlgebraically(problem.nnf.node, problem.vars, sol.sop.expr) };
+    if (sol.ones.length === 0 || sol.ones.length > 16) return null;
+    const start = sumOf(sol.ones.map((i) => minterm(i, problem.vars)));
+    return { from: 'canonical' as const, start, ...simplifyAlgebraically(start, problem.vars, sol.sop.expr) };
+  }, [problem, sol]);
 
   // ------------------------------------------------------------ editing helpers
   const setCaret = (pos: number) =>
@@ -412,7 +422,7 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
                   Tất cả = 0
                 </button>
               </div>
-              Bấm vào ô của <b className="text-slate-200">bìa Karnaugh</b> (bước 4) hoặc cột <b className="text-slate-200">f</b> của bảng chân trị (bước 2) để đổi giá trị 0 → 1 → X.
+              Bấm vào ô của <b className="text-slate-200">bìa Karnaugh</b> (bước 5) hoặc cột <b className="text-slate-200">f</b> của bảng chân trị (bước 3) để đổi giá trị 0 → 1 → X.
             </div>
           )}
           {notice && <p className="mt-2 text-[11px] text-glow-cyan">{notice}</p>}
@@ -460,8 +470,56 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
               )}
             </Step>
 
-            {/* ---------------- 2 */}
-            <Step n={2} title="Bảng chân trị (bảng sự thật)">
+            {/* ---------------- 2 · khai triển rút gọn bằng định luật */}
+            <Step n={2} title="Rút gọn bằng các định luật (biến đổi đại số)">
+              {!alg ? (
+                <div className="text-slate-500">
+                  {sol.ones.length === 0 ? 'Không có ô nào bằng 1 → f = 0.' : 'Hàm có quá nhiều minterm để biến đổi tay từng bước — xem lời giải bằng bìa Karnaugh (bước 5–7).'}
+                </div>
+              ) : (
+                <>
+                  <div className="text-slate-400">
+                    {alg.from === 'expr'
+                      ? 'Áp dụng lần lượt các định luật: trong từng ngoặc trước, khai triển (phân phối) nếu cần, rồi gom các số hạng.'
+                      : `Xuất phát từ dạng tổng chuẩn (bước 4), gom dần các số hạng bằng định luật${sol.dcs.length ? ' (biến đổi đại số không dùng được ô tùy định X)' : ''}.`}
+                  </div>
+                  <div className="mt-1.5 space-y-0.5 rounded bg-[#0f1221] px-2 py-1.5">
+                    <div className="flex flex-wrap items-end gap-2 font-mono text-[15px] text-slate-100">
+                      <span className="text-slate-400">{fName} =</span>
+                      <ExprView node={alg.start} />
+                    </div>
+                    {alg.lines.map((l, i) => (
+                      <div key={i} className="flex flex-wrap items-end gap-x-3 gap-y-0.5 border-t border-edge/40 pt-0.5">
+                        <span className="flex items-end gap-2 font-mono text-[15px] text-slate-100">
+                          <span className="w-4 text-slate-500">=</span>
+                          <ExprView node={l.expr} />
+                        </span>
+                        <span className="text-[10.5px] text-glow-cyan">{l.law}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {alg.lines.length === 0 && <div className="mt-1 text-slate-500">Không áp dụng thêm được định luật nào — biểu thức đã ở dạng gọn.</div>}
+                  <Big>
+                    <div className="flex flex-wrap items-end gap-2">
+                      <span>{fName} =</span>
+                      <ExprView node={alg.final} />
+                    </div>
+                  </Big>
+                  {alg.stopped && <div className="text-[11px] text-glow-amber">{alg.stopped}</div>}
+                  {alg.minimal ? (
+                    <div className="text-[11px] text-emerald-300">✓ Trùng với kết quả tối giản tìm bằng bìa Karnaugh (bước 8).</div>
+                  ) : (
+                    <div className="text-[11px] text-glow-amber">
+                      Các định luật dừng ở đây; bìa Karnaugh {sol.dcs.length ? '(có dùng ô X) ' : ''}cho kết quả gọn hơn:{' '}
+                      <ExprView node={sol.sop.expr} className="text-[13px] text-glow-amber" /> — xem bước 5–8.
+                    </div>
+                  )}
+                </>
+              )}
+            </Step>
+
+            {/* ---------------- 3 */}
+            <Step n={3} title="Bảng chân trị (bảng sự thật)">
               <div className="scroll-thin max-h-[340px] overflow-auto">
                 <table className="w-full border-collapse text-center font-mono text-[12px]">
                   <thead className="sticky top-0 bg-[#12162a]">
@@ -511,7 +569,7 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
             </Step>
 
             {/* ---------------- 3 */}
-            <Step n={3} title="Dạng chuẩn đầy đủ (minterm Σ / maxterm Π)">
+            <Step n={4} title="Dạng chuẩn đầy đủ (minterm Σ / maxterm Π)">
               <div className="text-slate-400">Tổng chuẩn: lấy các tổ hợp có f = 1; biến bằng 1 giữ nguyên, biến bằng 0 lấy đảo.</div>
               <Big>
                 f = Σ<sub className="text-[10px]">{vars.join('')}</sub>({sol.ones.join(', ')}){sol.dcs.length ? ` + d(${sol.dcs.join(', ')})` : ''}
@@ -535,7 +593,7 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
             </Step>
 
             {/* ---------------- 4 */}
-            <Step n={4} title="Bìa Karnaugh & gom nhóm">
+            <Step n={5} title="Bìa Karnaugh & gom nhóm">
               <div className="mb-2 flex flex-wrap items-center gap-1">
                 <button className={`btn ${kmapSide === 'sop' ? 'btn-on' : ''}`} onClick={() => setKmapSide('sop')}>
                   Gom ô 1 → tổng các tích (SOP)
@@ -565,7 +623,7 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
             </Step>
 
             {/* ---------------- 5 */}
-            <Step n={5} title="Tìm các nhóm nguyên tố (Quine–McCluskey)" open={false}>
+            <Step n={6} title="Tìm các nhóm nguyên tố (Quine–McCluskey)" open={false}>
               <div className="mb-2 text-slate-400">
                 Ghép từng cặp tổ hợp chỉ khác nhau đúng 1 bit (bit đó thay bằng “–”). Lặp lại tới khi không ghép được nữa. Những mục không ghép tiếp được (không có ✓) là{' '}
                 <b className="text-slate-200">nhóm nguyên tố</b>. Ô tùy định được dùng để ghép nhưng không bắt buộc phủ.
@@ -645,7 +703,7 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
             </Step>
 
             {/* ---------------- 6 */}
-            <Step n={6} title="Biến đổi đại số cho từng nhóm">
+            <Step n={7} title="Biến đổi đại số cho từng nhóm">
               {sol.ones.length === 0 ? (
                 <div>Không có ô nào bằng 1 → f = 0.</div>
               ) : sol.zeros.length === 0 ? (
@@ -688,7 +746,7 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
             </Step>
 
             {/* ---------------- 7 */}
-            <Step n={7} title="Kết quả rút gọn hoàn toàn">
+            <Step n={8} title="Kết quả rút gọn hoàn toàn">
               <div className="text-slate-400">Dạng tổng các tích tối giản (gom ô 1):</div>
               <Big>
                 <div className="flex flex-wrap items-end gap-2">

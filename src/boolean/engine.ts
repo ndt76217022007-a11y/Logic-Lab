@@ -586,32 +586,64 @@ export interface KMapSpec {
   index: (r: number, c: number) => number;
 }
 
+/** Which variables (by index in `vars`) split the map, run along the columns, and down the rows. */
+export interface KArrangement {
+  split: number[];
+  cols: number[];
+  rows: number[];
+}
+
 /**
- * Same orientation as the book: columns carry the first variable(s), rows the rest.
+ * Same orientation as the book by default: columns carry the first variable(s), rows the rest.
  *   2 biến: A | B        3 biến: A | BC        4 biến: AB | CD
  *   5 biến: hai bìa 4 biến theo A = 0 / A = 1    6 biến: ABC | DEF
  */
-export function kmapLayout(vars: string[]): KMapSpec[] {
+export function defaultArrangement(n: number): KArrangement {
+  const idx = Array.from({ length: n }, (_, i) => i);
+  if (n <= 1) return { split: [], cols: idx, rows: [] };
+  if (n === 2) return { split: [], cols: [0], rows: [1] };
+  if (n === 3) return { split: [], cols: [0], rows: [1, 2] };
+  if (n === 4) return { split: [], cols: [0, 1], rows: [2, 3] };
+  if (n === 5) return { split: [0], cols: [1, 2], rows: [3, 4] };
+  return { split: [], cols: [0, 1, 2], rows: [3, 4, 5] };
+}
+
+/** A valid arrangement uses every variable once, ≤ 3 per side (Gray codes up to 3 bits), ≤ 1 split. */
+export function isValidArrangement(n: number, a: KArrangement): boolean {
+  const all = [...a.split, ...a.cols, ...a.rows];
+  return (
+    all.length === n &&
+    new Set(all).size === n &&
+    all.every((i) => i >= 0 && i < n) &&
+    a.split.length <= 1 &&
+    a.cols.length >= 1 &&
+    a.cols.length <= 3 &&
+    a.rows.length <= 3
+  );
+}
+
+export function kmapLayout(vars: string[], arrangement?: KArrangement): KMapSpec[] {
   const n = vars.length;
-  const make = (prefixVars: string[], prefix: string, colVars: string[], rowVars: string[]): KMapSpec => {
-    const cols = GRAY[colVars.length];
-    const rows = GRAY[rowVars.length];
-    return {
-      title: prefixVars.length ? `${prefixVars.join('')} = ${prefix}` : undefined,
-      prefix,
-      colVars,
-      rowVars,
-      cols,
-      rows,
-      index: (r, c) => parseInt(prefix + cols[c] + rows[r], 2),
-    };
-  };
-  if (n <= 1) return [make([], '', vars, [])];
-  if (n === 2) return [make([], '', [vars[0]], [vars[1]])];
-  if (n === 3) return [make([], '', [vars[0]], vars.slice(1))];
-  if (n === 4) return [make([], '', vars.slice(0, 2), vars.slice(2))];
-  if (n === 5) return ['0', '1'].map((b) => make([vars[0]], b, vars.slice(1, 3), vars.slice(3)));
-  return [make([], '', vars.slice(0, 3), vars.slice(3))];
+  const a = arrangement && isValidArrangement(n, arrangement) ? arrangement : defaultArrangement(n);
+  const cols = GRAY[a.cols.length];
+  const rows = GRAY[a.rows.length];
+  const sep = (ids: number[]) => (ids.some((i) => vars[i].length > 1) ? ',' : '');
+  const make = (prefix: string): KMapSpec => ({
+    title: a.split.length ? `${a.split.map((i) => vars[i]).join(sep(a.split))} = ${prefix}` : undefined,
+    prefix,
+    colVars: [a.cols.map((i) => vars[i]).join(sep(a.cols))],
+    rowVars: a.rows.length ? [a.rows.map((i) => vars[i]).join(sep(a.rows))] : [],
+    cols,
+    rows,
+    index: (r, c) => {
+      const bits = new Array<number>(n).fill(0);
+      a.split.forEach((v, k) => (bits[v] = Number(prefix[k])));
+      a.cols.forEach((v, k) => (bits[v] = Number(cols[c][k])));
+      a.rows.forEach((v, k) => (bits[v] = Number(rows[r][k])));
+      return bits.reduce((acc, b) => acc * 2 + b, 0);
+    },
+  });
+  return a.split.length ? GRAY[a.split.length].map(make) : [make('')];
 }
 
 /** Does implicant `bits` cover minterm index i? */

@@ -22,12 +22,14 @@ import {
   toText,
   truthValues,
   varsOf,
+  defaultArrangement,
+  type KArrangement,
   type LawStep,
   type Node,
   type Val,
 } from '../boolean/engine';
 import ExprView from '../boolean/ExprView';
-import KarnaughMap, { GROUP_COLORS } from '../boolean/KarnaughMap';
+import KarnaughMap, { GROUP_COLORS, KMapControls } from '../boolean/KarnaughMap';
 
 type Mode = 'expr' | 'list' | 'table';
 
@@ -96,6 +98,7 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
   const [table, setTable] = useState<{ vars: string[]; values: Val[] }>({ vars: ['A', 'B', 'C'], values: Array(8).fill('0') as Val[] });
   const [highlight, setHighlight] = useState<number | null>(null);
   const [kmapSide, setKmapSide] = useState<'sop' | 'pos'>('sop');
+  const [kLayout, setKLayout] = useState<{ key: string; arr: KArrangement; names: string[] } | null>(null);
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -230,6 +233,13 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
   };
 
   const vars = problem.ok ? problem.vars : [];
+
+  // K-map arrangement & display names; forgotten when the variables change.
+  const varsKey = vars.join(',');
+  const kOwn = kLayout && kLayout.key === varsKey ? kLayout : null;
+  const kArr: KArrangement = kOwn?.arr ?? defaultArrangement(vars.length);
+  const kLabels: string[] = kOwn?.names ?? vars;
+  const kDisplay = vars.map((v, i) => kLabels[i]?.trim() || v);
   const fName = `f(${vars.join(',')})`;
 
   // ------------------------------------------------------------ render
@@ -602,12 +612,21 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
                   Gom ô 0 → tích các tổng (POS)
                 </button>
               </div>
-              <KarnaughMap
+              <KMapControls
                 vars={vars}
+                labels={kLabels}
+                arrangement={kArr}
+                onArrangement={(a) => setKLayout({ key: varsKey, arr: a, names: kLabels })}
+                onRename={(i, label) => setKLayout({ key: varsKey, arr: kArr, names: kLabels.map((l, k) => (k === i ? label : l)) })}
+                onReset={() => setKLayout(null)}
+              />
+              <KarnaughMap
+                vars={kDisplay}
                 values={sol.values}
+                arrangement={kArr}
                 groups={(kmapSide === 'sop' ? sol.sop.terms : sol.pos.terms).map((t) => ({
                   bits: t.bits,
-                  label: toText(kmapSide === 'sop' ? impToProduct(t.bits, vars) : impToSum(t.bits, vars)),
+                  label: toText(kmapSide === 'sop' ? impToProduct(t.bits, kDisplay) : impToSum(t.bits, kDisplay)),
                 }))}
                 highlight={highlight}
                 onHighlight={setHighlight}

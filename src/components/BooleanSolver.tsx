@@ -29,6 +29,8 @@ import {
   type Val,
 } from '../boolean/engine';
 import ExprView from '../boolean/ExprView';
+import { buildLogicCircuit } from '../boolean/circuitGen';
+import type { Circuit } from '../types/circuit';
 import KarnaughMap, { GROUP_COLORS, KMapControls } from '../boolean/KarnaughMap';
 
 type Mode = 'expr' | 'list' | 'table';
@@ -87,7 +89,7 @@ const Big = ({ children }: { children: ReactNode }) => (
   <div className="my-1 rounded border border-glow-amber/40 bg-[#1a160a] px-3 py-2 font-mono text-[17px] text-glow-amber">{children}</div>
 );
 
-export default function BooleanSolver({ onClose }: { onClose: () => void }) {
+export default function BooleanSolver({ onClose, onBuild }: { onClose: () => void; onBuild: (c: Circuit) => void }) {
   const [mode, setMode] = useState<Mode>('expr');
   const [expr, setExpr] = useState("acd + a'b + d'");
   const [listN, setListN] = useState(3);
@@ -799,6 +801,15 @@ export default function BooleanSolver({ onClose }: { onClose: () => void }) {
                       <button className="btn mt-1 block px-1.5 py-0 text-[10px]" onClick={() => copy(side, toText(sol[side].expr))}>
                         {copied === side ? '✓ đã sao chép' : 'Sao chép'}
                       </button>
+                      {sol[side].expr.t !== 'const' && (
+                        <button
+                          className="btn mt-1 block px-1.5 py-0 text-[10px]"
+                          onClick={() => onBuild(buildLogicCircuit(sol[side].expr, vars, `F = ${toText(sol[side].expr)}`))}
+                          title="Vẽ mạch cổng logic của kết quả này (thay mạch đang mở, Ctrl+Z để lấy lại)"
+                        >
+                          🔌 Vẽ mạch
+                        </button>
+                      )}
                     </div>
                   );
                 })}

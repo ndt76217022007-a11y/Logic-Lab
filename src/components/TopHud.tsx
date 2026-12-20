@@ -25,8 +25,8 @@ interface Props {
   presets: PresetDef[];
   onLoadPreset: (id: string) => void;
   // docked panels
-  dock: 'none' | 'ref' | 'help' | 'ex' | 'bool';
-  onDock: (d: 'ref' | 'help' | 'ex' | 'bool') => void;
+  dock: 'none' | 'ref' | 'help' | 'ex' | 'bool' | 'logic';
+  onDock: (d: 'ref' | 'help' | 'ex' | 'bool' | 'logic') => void;
 }
 
 export default function TopHud(p: Props) {
@@ -110,6 +110,13 @@ export default function TopHud(p: Props) {
           title="Giải & rút gọn hàm Boolean từng bước, bìa Karnaugh (K)"
         >
           🧮 Đại số Boolean
+        </button>
+        <button
+          className={`btn border-emerald-400/60 text-emerald-300 ${p.dock === 'logic' ? 'btn-on' : ''}`}
+          onClick={() => p.onDock('logic')}
+          title="Tạo mạch cổng logic với dây A B C và kiểm tra bảng chân trị (M)"
+        >
+          🔌 Mạch A B C
         </button>
       </div>
 

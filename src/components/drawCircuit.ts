@@ -564,7 +564,8 @@ export function drawComponent(d: DrawCtx, c: CircuitComponent, o: CompDrawOpts =
       break;
     }
     case 'switch': {
-      const p = at(-0.6, -1.15);
+      // upright switch (input rails): keep the label above the body
+      const p = c.rot === 1 ? { x: c.x, y: c.y - 2.15 } : at(-0.6, -1.15);
       text(d, `${c.label ?? 'IN'} = ${c.on ? 1 : 0}`, p.x, p.y, 0.8, c.on ? COLORS.strong : COLORS.text);
       break;
     }

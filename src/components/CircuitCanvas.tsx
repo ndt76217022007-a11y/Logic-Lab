@@ -173,7 +173,7 @@ export default function CircuitCanvas(props: Props) {
       const pad = 2;
       const left = 240; // keep clear of the Tools overlay
       const aw = Math.max(120, w - left);
-      const z = Math.max(0.5, Math.min(2.6, Math.min(aw / ((b.x1 - b.x0 + pad * 2) * GRID_PX), h / ((b.y1 - b.y0 + pad * 2) * GRID_PX))));
+      const z = Math.max(0.35, Math.min(2.6, Math.min(aw / ((b.x1 - b.x0 + pad * 2) * GRID_PX), h / ((b.y1 - b.y0 + pad * 2) * GRID_PX))));
       const ppu = GRID_PX * z;
       cam.current = { z, x: ((b.x0 + b.x1) / 2) * ppu - (left + aw / 2), y: ((b.y0 + b.y1) / 2) * ppu - h / 2 };
     };

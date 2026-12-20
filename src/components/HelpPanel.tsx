@@ -72,7 +72,7 @@ export default function HelpPanel({ onClose, onOpenReference }: { onClose: () =>
             <K>V</K> chọn · <K>W</K> dây · <K>1</K>–<K>8</K> linh kiện · <K>R</K> xoay · <K>P</K> ghim tín hiệu · <K>Enter</K> 1 cạnh CLK
           </p>
           <p>
-            <K>Ctrl</K>+<K>Z</K> hoàn tác · <K>Ctrl</K>+<K>Y</K> làm lại · <K>B</K> Tra bảng · <K>F1</K> Hướng dẫn · <K>Space</K>+kéo cuộn màn hình
+            <K>Ctrl</K>+<K>Z</K> hoàn tác · <K>Ctrl</K>+<K>Y</K> làm lại · <K>B</K> Tra bảng · <K>K</K> Đại số Boolean · <K>M</K> Mạch A B C · <K>F1</K> Hướng dẫn · <K>Space</K>+kéo cuộn màn hình
           </p>
         </Sec>
       </div>

@@ -12,6 +12,7 @@ import ReferenceDrawer from './components/ReferenceDrawer';
 import HelpPanel from './components/HelpPanel';
 import ExercisePanel from './components/ExercisePanel';
 import BooleanSolver from './components/BooleanSolver';
+import LogicCircuitPanel from './components/LogicCircuitPanel';
 import { STARTER_LESSONS, NAND_EXAMPLE, cloneCircuit } from './lessons/starterLessons';
 import { SEQUENTIAL_PRESETS } from './lessons/sequentialPresets';
 import { countTransistors } from './engine/componentDefs';
@@ -63,12 +64,12 @@ export default function App() {
   const [domino, setDomino] = useState<DominoRun | null>(null);
   const [tps, setTps] = useState(100);
   const [clockRunning, setClockRunning] = useState(true);
-  const [dock, setDock] = useState<'none' | 'ref' | 'help' | 'ex' | 'bool'>('none');
-  const toggleDock = useCallback((d: 'ref' | 'help' | 'ex' | 'bool') => {
+  const [dock, setDock] = useState<'none' | 'ref' | 'help' | 'ex' | 'bool' | 'logic'>('none');
+  const toggleDock = useCallback((d: 'ref' | 'help' | 'ex' | 'bool' | 'logic') => {
     setDock((cur) => {
       const next = cur === d ? 'none' : d;
       // Keep the canvas usable on narrower screens: one side panel at a time.
-      if (next !== 'none' && window.innerWidth < 1500) setAnalysisCollapsed(true);
+      if (next === 'logic' || (next !== 'none' && window.innerWidth < 1500)) setAnalysisCollapsed(true);
       return next;
     });
   }, []);
@@ -146,6 +147,8 @@ export default function App() {
         toggleDock('ex');
       } else if ((e.key === 'k' || e.key === 'K') && !e.ctrlKey && !e.metaKey) {
         toggleDock('bool');
+      } else if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey) {
+        toggleDock('logic');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -270,7 +273,17 @@ export default function App() {
         </main>
         {dock === 'ref' && <ReferenceDrawer onClose={() => setDock('none')} onLoadPreset={loadPreset} onOpenSolver={() => setDock('bool')} />}
         {dock === 'help' && <HelpPanel onClose={() => setDock('none')} onOpenReference={() => setDock('ref')} />}
-        {dock === 'bool' && <BooleanSolver onClose={() => setDock('none')} />}
+        {dock === 'bool' && (
+          <BooleanSolver
+            onClose={() => setDock('none')}
+            onBuild={(c) => {
+              replace(c);
+              setDock('logic');
+              setAnalysisCollapsed(true);
+            }}
+          />
+        )}
+        {dock === 'logic' && <LogicCircuitPanel circuit={circuit} onChange={onChange} onLoadCircuit={replace} onClose={() => setDock('none')} />}
         {dock === 'ex' && <ExercisePanel circuit={circuit} onLoadCircuit={replace} onLoadPreset={loadPreset} onClose={() => setDock('none')} />}
         <AnalysisPanel
           sim={sim}

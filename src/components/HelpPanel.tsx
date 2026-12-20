@@ -47,6 +47,10 @@ export default function HelpPanel({ onClose, onOpenReference }: { onClose: () =>
             thúc.
           </p>
           <p>
+            <b>Chọn nhiều:</b> kéo khung từ chỗ trống bao quanh các linh kiện, hoặc <K>Shift</K>+bấm từng cái (bấm lại để bỏ), <K>Ctrl</K>+<K>A</K> chọn hết.
+            Kéo một cái trong nhóm để di chuyển cả nhóm.
+          </p>
+          <p>
             <K>R</K> xoay · <K>Del</K> xóa · kéo linh kiện để di chuyển (dây đi theo) · bấm công tắc để đổi 0/1 · bấm CLK để tạo 1 cạnh bằng tay.
           </p>
           <p>
@@ -72,7 +76,7 @@ export default function HelpPanel({ onClose, onOpenReference }: { onClose: () =>
             <K>V</K> chọn · <K>W</K> dây · <K>1</K>–<K>8</K> linh kiện · <K>R</K> xoay · <K>P</K> ghim tín hiệu · <K>Enter</K> 1 cạnh CLK
           </p>
           <p>
-            <K>Ctrl</K>+<K>Z</K> hoàn tác · <K>Ctrl</K>+<K>Y</K> làm lại · <K>B</K> Tra bảng · <K>K</K> Đại số Boolean · <K>M</K> Mạch A B C · <K>F1</K> Hướng dẫn · <K>Space</K>+kéo cuộn màn hình
+            <K>Ctrl</K>+<K>Z</K> hoàn tác · <K>Ctrl</K>+<K>Y</K> làm lại · <K>B</K> Tra bảng · <K>K</K> Đại số Boolean · <K>M</K> Mạch A B C · <K>F1</K> Hướng dẫn · <K>Space</K>+kéo hoặc kéo chuột phải để cuộn màn hình
           </p>
         </Sec>
       </div>

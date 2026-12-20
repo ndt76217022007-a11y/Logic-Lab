@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Circuit, CircuitFile, Lesson } from './types/circuit';
-import CircuitCanvas, { type Selection, type Tool } from './components/CircuitCanvas';
+import CircuitCanvas, { type Tool } from './components/CircuitCanvas';
+import type { Selection } from './engine/selection';
 import TopHud from './components/TopHud';
 import LessonSidebar, { type LessonStatus } from './components/LessonSidebar';
 import DominoTestPanel from './components/DominoTestPanel';

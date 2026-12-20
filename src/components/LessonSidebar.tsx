@@ -128,7 +128,7 @@ export default function LessonSidebar(p: Props) {
           </button>
         </div>
         <p className="mt-3 text-[10px] leading-relaxed text-slate-500">
-          Drag from a pin to draw a wire · W wire tool (click bends, F flips, Esc ends) · R rotate · Del delete · Space/middle-drag pan · wheel zoom ·
+          Drag from a pin to draw a wire · W wire tool (click bends, F flips, Esc ends) · R rotate · Del delete · drag a box or Shift+click to select several · Space/right-drag pan · wheel zoom ·
           click a switch to toggle.
         </p>
       </div>

@@ -10,10 +10,19 @@ import {
   newId,
   onSegment,
   pinsOf,
-  ptKey,
   simplifyPath,
   worldBounds,
 } from '../engine/componentDefs';
+import {
+  makeSelection,
+  moveSelection,
+  removeSelection,
+  rotateSelection,
+  selectInBox,
+  selectedIds,
+  toggleSelected,
+  type Selection,
+} from '../engine/selection';
 import { LiveSimulator, describeNet } from '../engine/simulator';
 import { COLORS, drawComponent, drawGrid, drawJunction, drawWire, netColor, type DrawCtx } from './drawCircuit';
 
@@ -21,7 +30,6 @@ export type Tool =
   | { mode: 'select' }
   | { mode: 'wire' }
   | { mode: 'place'; kind: ComponentKind; preset?: Partial<CircuitComponent>; name?: string };
-export type Selection = { type: 'component' | 'wire'; id: string } | null;
 
 interface Props {
   circuit: Circuit;
@@ -40,7 +48,8 @@ interface Props {
 
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; cx: number; cy: number }
-  | { kind: 'move'; id: string; start: Point; base: Circuit; pushed: boolean; moved: boolean; isSwitch: boolean; isClock: boolean }
+  | { kind: 'box'; start: Point; cur: Point; add: Selection }
+  | { kind: 'move'; id: string; sel: Selection; start: Point; base: Circuit; pushed: boolean; moved: boolean; isSwitch: boolean; isClock: boolean }
   | { kind: 'wireDrag'; start: Point; cur: Point; vf: boolean | null }
   | null;
 
@@ -55,46 +64,6 @@ interface Hover {
 }
 
 // ------------------------------------------------------------- pure helpers
-function dragWireEnd(points: Point[], idx: number, dx: number, dy: number): Point[] {
-  const pts = points.map((p) => ({ ...p }));
-  const n = pts.length;
-  if (n === 2) {
-    const fixed = idx === 0 ? pts[1] : pts[0];
-    const moved = { x: pts[idx].x + dx, y: pts[idx].y + dy };
-    const wasVertical = pts[0].x === pts[1].x;
-    const route = lRoute(fixed, moved, wasVertical);
-    return idx === 0 ? route.reverse() : route;
-  }
-  const nbIdx = idx === 0 ? 1 : n - 2;
-  const e = pts[idx];
-  const nb = pts[nbIdx];
-  const vertical = e.x === nb.x;
-  e.x += dx;
-  e.y += dy;
-  if (vertical) nb.x = e.x;
-  else nb.y = e.y;
-  return simplifyPath(pts);
-}
-
-export function moveComponent(base: Circuit, id: string, dx: number, dy: number): Circuit {
-  const comp = base.components.find((c) => c.id === id);
-  if (!comp) return base;
-  const attached = new Set(pinsOf(comp).map((p) => ptKey(p.x, p.y)));
-  return {
-    ...base,
-    components: base.components.map((c) => (c.id === id ? { ...c, x: c.x + dx, y: c.y + dy } : c)),
-    wires: base.wires.map((w) => {
-      const n = w.points.length;
-      if (n < 2) return w;
-      const ma = attached.has(ptKey(w.points[0].x, w.points[0].y));
-      const mb = attached.has(ptKey(w.points[n - 1].x, w.points[n - 1].y));
-      if (!ma && !mb) return w;
-      if (ma && mb) return { ...w, points: w.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) };
-      return { ...w, points: dragWireEnd(w.points, ma ? 0 : n - 1, dx, dy) };
-    }),
-  };
-}
-
 function defaultLabel(kind: ComponentKind, circuit: Circuit): string | undefined {
   const used = new Set(circuit.components.filter((c) => c.kind === kind).map((c) => c.label));
   const pick = (cands: string[]) => cands.find((l) => !used.has(l)) ?? `${cands[0]}${used.size + 1}`;
@@ -241,9 +210,9 @@ export default function CircuitCanvas(props: Props) {
     drawGrid(d, cx / ppu - 1, cy / ppu - 1, (cx + w) / ppu + 1, (cy + h) / ppu + 1);
 
     const hv = hover.current;
-    const sel = P.selection;
+    const sel = selectedIds(P.selection);
     for (const wire of P.circuit.wires) {
-      drawWire(d, wire, sim.current?.wireState(wire.id), sel?.type === 'wire' && sel.id === wire.id, hv?.wireId === wire.id && !hv.pin);
+      drawWire(d, wire, sim.current?.wireState(wire.id), sel.wires.has(wire.id), hv?.wireId === wire.id && !hv.pin);
     }
     if (sim.current) {
       const cc = sim.current.compiled;
@@ -255,7 +224,7 @@ export default function CircuitCanvas(props: Props) {
     }
     for (const c of P.circuit.components) {
       drawComponent(d, c, {
-        selected: sel?.type === 'component' && sel.id === c.id,
+        selected: sel.components.has(c.id),
         hoverPin: hv?.pin?.componentId === c.id ? hv.pin.pinId : null,
       });
     }
@@ -281,6 +250,15 @@ export default function CircuitCanvas(props: Props) {
       ctx.globalAlpha = 1;
     };
     const dr = drag.current;
+    if (dr?.kind === 'box') {
+      const bw = dr.cur.x - dr.start.x;
+      const bh = dr.cur.y - dr.start.y;
+      ctx.fillStyle = 'rgba(77,232,255,0.10)';
+      ctx.fillRect(dr.start.x, dr.start.y, bw, bh);
+      ctx.strokeStyle = COLORS.weak;
+      ctx.lineWidth = 1.2 / ppu;
+      ctx.strokeRect(dr.start.x, dr.start.y, bw, bh);
+    }
     if (dr?.kind === 'wireDrag') previewPath(lRoute(dr.start, dr.cur, dr.vf ?? false));
     const wd = wireDraft.current;
     if (wd && hv) {
@@ -462,6 +440,14 @@ export default function CircuitCanvas(props: Props) {
         e.preventDefault();
         return;
       }
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          P.onToolChange({ mode: 'select' });
+          P.onSelect(makeSelection(P.circuit.components.map((c) => c.id), P.circuit.wires.map((w) => w.id)));
+        }
+        return; // other Ctrl shortcuts belong to the app
+      }
       if (e.key === 'Escape') {
         if (wireDraft.current) finishDraft();
         else if (P.tool.mode !== 'select') P.onToolChange({ mode: 'select' });
@@ -470,10 +456,7 @@ export default function CircuitCanvas(props: Props) {
       }
       if (e.key === 'r' || e.key === 'R') {
         if (P.tool.mode === 'place') ghostRot.current = ((ghostRot.current + 1) % 4) as Rotation;
-        else if (P.selection?.type === 'component') {
-          const id = P.selection.id;
-          P.onChange({ ...P.circuit, components: P.circuit.components.map((c) => (c.id === id ? { ...c, rot: ((c.rot + 1) % 4) as Rotation } : c)) }, true);
-        }
+        else if (selectedIds(P.selection).components.size) P.onChange(rotateSelection(P.circuit, P.selection), true);
         return;
       }
       if (e.key === 'f' || e.key === 'F') {
@@ -481,21 +464,7 @@ export default function CircuitCanvas(props: Props) {
         return;
       }
       if ((e.key === 'Delete' || e.key === 'Backspace') && P.selection) {
-        const s = P.selection;
-        P.onChange(
-          s.type === 'component'
-            ? {
-                ...P.circuit,
-                components: P.circuit.components.filter((c) => c.id !== s.id),
-                probes: (P.circuit.probes ?? []).filter((p) => !(p.target.type === 'pin' && p.target.componentId === s.id)),
-              }
-            : {
-                ...P.circuit,
-                wires: P.circuit.wires.filter((w) => w.id !== s.id),
-                probes: (P.circuit.probes ?? []).filter((p) => !(p.target.type === 'wire' && p.target.wireId === s.id)),
-              },
-          true,
-        );
+        P.onChange(removeSelection(P.circuit, P.selection), true);
         P.onSelect(null);
         return;
       }
@@ -538,6 +507,7 @@ export default function CircuitCanvas(props: Props) {
     if (e.button === 2) {
       if (wireDraft.current) finishDraft();
       else if (P.tool.mode !== 'select') P.onToolChange({ mode: 'select' });
+      else drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.current.x, cy: cam.current.y };
       return;
     }
     if (e.button !== 0) return;
@@ -587,24 +557,38 @@ export default function CircuitCanvas(props: Props) {
 
     // select mode
     const hit = hitTest(g.gx, g.gy);
+    const at = { x: g.gx, y: g.gy };
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      // add / remove one item, or add everything in a box
+      const componentId = hit.componentId ?? hit.pin?.componentId;
+      if (componentId) P.onSelect(toggleSelected(P.selection, 'component', componentId));
+      else if (hit.wireId) P.onSelect(toggleSelected(P.selection, 'wire', hit.wireId));
+      else drag.current = { kind: 'box', start: at, cur: at, add: P.selection };
+      return;
+    }
     if (hit.pin) {
       const comp = P.circuit.components.find((c) => c.id === hit.pin!.componentId)!;
       const pin = pinsOf(comp).find((p) => p.id === hit.pin!.pinId)!;
       drag.current = { kind: 'wireDrag', start: { x: pin.x, y: pin.y }, cur: { x: pin.x, y: pin.y }, vf: null };
       return;
     }
-    if (hit.componentId) {
-      const comp = P.circuit.components.find((c) => c.id === hit.componentId)!;
-      P.onSelect({ type: 'component', id: comp.id });
+    const ids = selectedIds(P.selection);
+    const inGroup =
+      P.selection?.type === 'multi' && (hit.componentId ? ids.components.has(hit.componentId) : !!hit.wireId && ids.wires.has(hit.wireId));
+    if (hit.componentId || inGroup) {
+      const comp = P.circuit.components.find((c) => c.id === hit.componentId);
+      const sel: Selection = inGroup ? P.selection : { type: 'component', id: comp!.id };
+      if (!inGroup) P.onSelect(sel);
       drag.current = {
         kind: 'move',
-        id: comp.id,
+        id: comp?.id ?? '',
+        sel,
         start: snap,
         base: P.circuit,
         pushed: false,
         moved: false,
-        isSwitch: comp.kind === 'switch',
-        isClock: comp.kind === 'clock',
+        isSwitch: comp?.kind === 'switch',
+        isClock: comp?.kind === 'clock',
       };
       return;
     }
@@ -615,7 +599,11 @@ export default function CircuitCanvas(props: Props) {
       return;
     }
     P.onSelect(null);
-    drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.current.x, cy: cam.current.y };
+    // Empty space: mouse draws a selection box, touch pans.
+    drag.current =
+      e.pointerType === 'touch'
+        ? { kind: 'pan', sx: e.clientX, sy: e.clientY, cx: cam.current.x, cy: cam.current.y }
+        : { kind: 'box', start: at, cur: at, add: null };
   }
 
   function onPointerMove(e: React.PointerEvent) {
@@ -632,6 +620,9 @@ export default function CircuitCanvas(props: Props) {
     if (dr.kind === 'pan') {
       canvas.style.cursor = 'grabbing';
       cam.current = { ...cam.current, x: dr.cx - (e.clientX - dr.sx), y: dr.cy - (e.clientY - dr.sy) };
+    } else if (dr.kind === 'box') {
+      dr.cur = { x: g.gx, y: g.gy };
+      P.onSelect(selectInBox(P.circuit, dr.start, dr.cur, dr.add));
     } else if (dr.kind === 'wireDrag') {
       dr.cur = { x: Math.round(g.gx), y: Math.round(g.gy) };
       if (dr.vf === null) {
@@ -644,7 +635,7 @@ export default function CircuitCanvas(props: Props) {
       const dy = Math.round(g.gy) - dr.start.y;
       if (dx === 0 && dy === 0 && !dr.moved) return;
       dr.moved = true;
-      P.onChange(moveComponent(dr.base, dr.id, dx, dy), !dr.pushed);
+      P.onChange(moveSelection(dr.base, dr.sel, dx, dy), !dr.pushed);
       dr.pushed = true;
     }
   }
@@ -654,6 +645,8 @@ export default function CircuitCanvas(props: Props) {
     drag.current = null;
     const P = propsRef.current;
     if (!dr) return;
+    // a plain click on one member of a group selects just that one
+    if (dr.kind === 'move' && !dr.moved && dr.id) P.onSelect({ type: 'component', id: dr.id });
     if (dr.kind === 'wireDrag') {
       if (dr.cur.x !== dr.start.x || dr.cur.y !== dr.start.y) addWire(lRoute(dr.start, dr.cur, dr.vf ?? false));
     } else if (dr.kind === 'move' && !dr.moved && dr.isSwitch) {

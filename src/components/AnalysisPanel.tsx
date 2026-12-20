@@ -4,7 +4,7 @@ import type { LiveSimulator } from '../engine/simulator';
 import { ffDataPins, gateInputCount } from '../engine/componentDefs';
 import { ffTruthTable, gateTruthTable, type TruthTableView } from '../engine/truthTables';
 import { toBits, type CycleInfo } from '../engine/stateTracker';
-import type { Selection } from './CircuitCanvas';
+import type { Selection } from '../engine/selection';
 
 interface Props {
   sim: LiveSimulator;

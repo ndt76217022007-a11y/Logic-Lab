@@ -132,7 +132,7 @@ export default function Toolbox({ tool, onTool }: Props) {
         'TOOLS',
         2,
         <>
-          {btn(tool.mode === 'select', () => onTool({ mode: 'select' }), '↖', 'Chọn', 'Chọn / di chuyển / bấm công tắc (phím V)')}
+          {btn(tool.mode === 'select', () => onTool({ mode: 'select' }), '↖', 'Chọn', 'Chọn / di chuyển / bấm công tắc (phím V). Kéo khung hoặc Shift+bấm để chọn nhiều')}
           {btn(tool.mode === 'wire', () => onTool({ mode: 'wire' }), '└', 'Nối dây', 'Bấm từng điểm gập để vẽ dây vuông góc (phím W)')}
         </>,
       )}

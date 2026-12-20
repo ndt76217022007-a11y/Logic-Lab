@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import type { Circuit, CircuitComponent, FFType, GateType, ProbeTarget, Rotation } from '../types/circuit';
 import { KIND_INFO, componentTitle, gateExpression, gateInputCount, pinsOf } from '../engine/componentDefs';
 import { hasProbe, toggleProbe } from '../engine/probes';
-import { displayNames, type Selection } from './CircuitCanvas';
+import { removeSelection, rotateSelection, selectedIds, type Selection } from '../engine/selection';
+import { displayNames } from './CircuitCanvas';
 
 interface Props {
   circuit: Circuit;
@@ -36,25 +37,42 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 
 export default function Inspector({ circuit, selection, onChange, onSelect }: Props) {
   if (!selection) return null;
-  const update = (patch: Partial<CircuitComponent>) =>
-    onChange({ ...circuit, components: circuit.components.map((c) => (c.id === selection.id ? { ...c, ...patch } : c)) }, true);
   const remove = () => {
-    onChange(
-      selection.type === 'component'
-        ? {
-            ...circuit,
-            components: circuit.components.filter((c) => c.id !== selection.id),
-            probes: (circuit.probes ?? []).filter((p) => !(p.target.type === 'pin' && p.target.componentId === selection.id)),
-          }
-        : {
-            ...circuit,
-            wires: circuit.wires.filter((w) => w.id !== selection.id),
-            probes: (circuit.probes ?? []).filter((p) => !(p.target.type === 'wire' && p.target.wireId === selection.id)),
-          },
-      true,
-    );
+    onChange(removeSelection(circuit, selection), true);
     onSelect(null);
   };
+
+  if (selection.type === 'multi') {
+    const ids = selectedIds(selection);
+    const nc = circuit.components.filter((c) => ids.components.has(c.id)).length;
+    const nw = circuit.wires.filter((w) => ids.wires.has(w.id)).length;
+    return (
+      <div className="absolute bottom-3 right-3 z-10 w-60 rounded border border-edge bg-panel/95 p-3 font-mono text-xs text-slate-300 shadow-xl">
+        <div className="mb-1 flex items-center justify-between">
+          <span className="font-pixel text-lg tracking-widest text-glow-cyan">ĐANG CHỌN {nc + nw}</span>
+          <button className="text-slate-500 hover:text-white" onClick={() => onSelect(null)} aria-label="Bỏ chọn">
+            ✕
+          </button>
+        </div>
+        <p className="mb-2 text-[11px] text-slate-400">
+          {nc} linh kiện, {nw} dây. Kéo một cái để di chuyển cả nhóm, Shift+bấm để thêm hoặc bớt.
+        </p>
+        <div className="flex gap-2">
+          {nc > 0 && (
+            <button className="btn" onClick={() => onChange(rotateSelection(circuit, selection), true)}>
+              ⟳ Xoay (R)
+            </button>
+          )}
+          <button className="btn hover:border-glow-red hover:text-glow-red" onClick={remove}>
+            Xóa (Del)
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const update = (patch: Partial<CircuitComponent>) =>
+    onChange({ ...circuit, components: circuit.components.map((c) => (c.id === selection.id ? { ...c, ...patch } : c)) }, true);
 
   const comp = selection.type === 'component' ? circuit.components.find((c) => c.id === selection.id) : undefined;
   if (selection.type === 'component' && !comp) return null;

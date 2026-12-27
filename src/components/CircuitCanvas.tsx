@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { GRID_PX, type Circuit, type CircuitComponent, type ComponentKind, type Point, type ProbeTarget, type Rotation } from '../types/circuit';
 import { toggleProbe } from '../engine/probes';
 import {
-  KIND_INFO,
+  componentHint,
   componentTitle,
   gateExpression,
   gateInputCount,
@@ -72,6 +72,7 @@ function defaultLabel(kind: ComponentKind, circuit: Circuit): string | undefined
   if (kind === 'readout') return pick(['OUT', 'BUS']);
   if (kind === 'ff') return pick(Array.from({ length: 16 }, (_, i) => `FF${i}`));
   if (kind === 'clock') return pick(['CLK', 'CLK2', 'CLK3']);
+  if (kind === 'ic') return pick(Array.from({ length: 20 }, (_, i) => `IC${i + 1}`));
   if (kind === 'probe') return pick(Array.from({ length: 20 }, (_, i) => `P${i + 1}`));
   if (kind === 'capacitor') return pick(Array.from({ length: 20 }, (_, i) => `C${i + 1}`));
   if (kind === 'inductor') return pick(Array.from({ length: 20 }, (_, i) => `L${i + 1}`));
@@ -344,7 +345,7 @@ export default function CircuitCanvas(props: Props) {
           if (comp.kind === 'diode') extra = `<br>${s.diodeOn(comp.id) ? 'Phân cực thuận — dẫn A → K' : 'Không dẫn'}`;
           if (comp.kind === 'capacitor') extra = `<br>Điện tích ${Math.round(s.capCharge(comp.id) * 100)}% · ≈ ${(s.capCharge(comp.id) * 5).toFixed(2)} V · τ = ${((comp.tau ?? 40) / 100).toFixed(2)} s`;
           if (comp.kind === 'inductor') extra = `<br>Dòng ${Math.round(s.indCurrent(comp.id) * 100)}% · τ = ${((comp.tau ?? 40) / 100).toFixed(2)} s`;
-          html = `<b>${names.get(comp.id)} · ${componentTitle(comp)}</b><br>${KIND_INFO[comp.kind].hint}${extra}<br><span style="color:#7d86b3">P on a pin/wire = pin to timing diagram</span>`;
+          html = `<b>${names.get(comp.id)} · ${componentTitle(comp)}</b><br>${componentHint(comp)}${extra}<br><span style="color:#7d86b3">P on a pin/wire = pin to timing diagram</span>`;
         }
       }
     }

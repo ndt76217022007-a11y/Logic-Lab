@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------------------
 import type { Circuit, CircuitComponent, ClockEdge, FFType, GateType, Level, NetState, Point, Probe } from '../types/circuit';
 import { ffDataPins, gateInputCount, onSegment, pinKey, pinsOf, ptKey } from './componentDefs';
+import { icDef, type IcDef } from './ics';
 import { ANALOG_BASE, Recorder, levelCode } from './recorder';
 import { StateTracker } from './stateTracker';
 
@@ -74,6 +75,12 @@ export interface CompiledGate {
   ins: number[];
   out: number;
 }
+export interface CompiledIc {
+  id: string;
+  def: IcDef;
+  ins: number[];
+  outs: number[];
+}
 export interface CompiledFF {
   id: string;
   label: string;
@@ -110,6 +117,7 @@ export interface CompiledCircuit {
   caps: CompiledReactive[];
   inductors: CompiledReactive[];
   gates: CompiledGate[];
+  ics: CompiledIc[];
   ffs: CompiledFF[];
   clocks: CompiledClock[];
   /** First clock generator + the edge its directly-clocked flip-flops use. */
@@ -208,6 +216,7 @@ export function compile(circuit: Circuit): CompiledCircuit {
     caps: [],
     inductors: [],
     gates: [],
+    ics: [],
     ffs: [],
     clocks: [],
     mainClock: null,
@@ -253,6 +262,11 @@ export function compile(circuit: Circuit): CompiledCircuit {
           ins: Array.from({ length: n }, (_, i) => pn(c, `I${i}`)),
           out: pn(c, 'OUT'),
         });
+        break;
+      }
+      case 'ic': {
+        const def = icDef(c.icId);
+        out.ics.push({ id: c.id, def, ins: def.inputs.map((p) => pn(c, p.id)), outs: def.outputs.map((p) => pn(c, p.id)) });
         break;
       }
       case 'clock':
@@ -320,6 +334,7 @@ export interface ClockState {
 export interface Runtime {
   tOn: Map<string, boolean>;
   gates: Map<string, boolean>;
+  ics: Map<string, boolean[]>;
   ffs: Map<string, FFState>;
   clocks: Map<string, ClockState>;
   /** Diode output: 0 = off, 1 = passes a strong 1, 2 = passes a weak 1. */
@@ -333,6 +348,7 @@ export interface Runtime {
 const emptyRuntime = (): Runtime => ({
   tOn: new Map(),
   gates: new Map(),
+  ics: new Map(),
   ffs: new Map(),
   clocks: new Map(),
   diodes: new Map(),
@@ -348,6 +364,7 @@ export function initRuntime(cc: CompiledCircuit, prev?: Runtime): Runtime {
   for (const c of cc.caps) rt.caps.set(c.id, prev?.caps.get(c.id) ?? 0);
   for (const l of cc.inductors) rt.inds.set(l.id, prev?.inds.get(l.id) ?? 0);
   for (const g of cc.gates) rt.gates.set(g.id, prev?.gates.get(g.id) ?? false);
+  for (const u of cc.ics) rt.ics.set(u.id, prev?.ics.get(u.id) ?? u.outs.map(() => true));
   for (const f of cc.ffs) {
     const p = prev?.ffs.get(f.id);
     rt.ffs.set(f.id, p ? { ...p } : { q: f.initQ, qn: !f.initQ, prevClk: null, prevPre: false, prevClr: false });
@@ -400,6 +417,7 @@ export function evaluateFull(cc: CompiledCircuit, switches: SwitchStates, rt: Ru
   for (const g of cc.gndNets) put(g, false);
   for (const s of cc.switches) put(s.net, !!switches.get(s.id));
   for (const g of cc.gates) put(g.out, !!rt.gates.get(g.id));
+  for (const u of cc.ics) u.outs.forEach((n, k) => put(n, !!rt.ics.get(u.id)?.[k]));
   for (const c of cc.clocks) put(c.out, !!rt.clocks.get(c.id)?.level);
   for (const f of cc.ffs) {
     const s = rt.ffs.get(f.id);
@@ -601,6 +619,12 @@ export function step(cc: CompiledCircuit, switches: SwitchStates, rt: Runtime, c
     const v = evalGate(g.type, g.ins.map(bit));
     if ((rt.gates.get(g.id) ?? false) !== v) changed = true;
     next.gates.set(g.id, v);
+  }
+  for (const u of cc.ics) {
+    const v = u.def.eval(u.ins.map(bit));
+    const old = rt.ics.get(u.id);
+    if (v.some((x, k) => x !== old?.[k])) changed = true;
+    next.ics.set(u.id, v);
   }
   for (const f of cc.ffs) {
     const s = rt.ffs.get(f.id)!;

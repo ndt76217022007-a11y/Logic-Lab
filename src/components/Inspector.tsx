@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Circuit, CircuitComponent, FFType, GateType, ProbeTarget, Rotation } from '../types/circuit';
-import { KIND_INFO, componentTitle, gateExpression, gateInputCount, pinsOf } from '../engine/componentDefs';
+import { componentHint, componentTitle, gateExpression, gateInputCount, pinsOf } from '../engine/componentDefs';
 import { hasProbe, toggleProbe } from '../engine/probes';
 import { removeSelection, rotateSelection, selectedIds, type Selection } from '../engine/selection';
 import { displayNames } from './CircuitCanvas';
@@ -78,7 +78,7 @@ export default function Inspector({ circuit, selection, onChange, onSelect, onCh
 
   const comp = selection.type === 'component' ? circuit.components.find((c) => c.id === selection.id) : undefined;
   if (selection.type === 'component' && !comp) return null;
-  const labelled = comp && ['switch', 'led', 'readout', 'ff', 'clock', 'gate', 'probe', 'capacitor', 'inductor'].includes(comp.kind);
+  const labelled = comp && ['switch', 'led', 'readout', 'ff', 'clock', 'gate', 'probe', 'capacitor', 'inductor', 'ic'].includes(comp.kind);
 
   const probeBtn = (target: ProbeTarget, name: string) => {
     const on = hasProbe(circuit, target);
@@ -105,7 +105,7 @@ export default function Inspector({ circuit, selection, onChange, onSelect, onCh
           ✕
         </button>
       </div>
-      {comp && <p className="mb-2 text-[10px] text-slate-500">{KIND_INFO[comp.kind].hint}</p>}
+      {comp && <p className="mb-2 text-[10px] text-slate-500">{componentHint(comp)}</p>}
 
       {labelled && (
         <Row label="Label">
@@ -159,6 +159,12 @@ export default function Inspector({ circuit, selection, onChange, onSelect, onCh
             />
           </Row>
         </>
+      )}
+
+      {comp?.kind === 'ic' && onCheck && (
+        <button className="btn mb-2 w-full" onClick={onCheck} title="Bảng chân trị và biểu thức của từng ngõ ra">
+          🔌 Kiểm tra ngõ ra IC này
+        </button>
       )}
 
       {comp?.kind === 'gate' && (

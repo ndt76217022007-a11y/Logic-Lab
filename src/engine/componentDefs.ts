@@ -1,5 +1,9 @@
 // Geometry for every component kind: pins (local frame), hit bounds, rotation helpers.
+import { icDef, type IcPin } from './ics';
 import type { CircuitComponent, ComponentKind, FFType, GateType, PinDef, Point, Rotation } from '../types/circuit';
+
+/** Hover / Inspector description of a part. */
+export const componentHint = (c: Pick<CircuitComponent, 'kind' | 'icId'>) => (c.kind === 'ic' ? icDef(c.icId).hint : KIND_INFO[c.kind].hint);
 
 export interface Bounds {
   x0: number;
@@ -31,7 +35,7 @@ export const KIND_INFO: Record<ComponentKind, KindInfo> = {
   gate: { title: 'Gate', hint: 'Logic gate (1 tick = 10 ms propagation delay)', transistors: 0 },
   clock: { title: 'CLK', hint: 'Clock generator · click to toggle one edge by hand', transistors: 0 },
   ff: { title: 'Flip-Flop', hint: 'Edge-triggered flip-flop with optional PRE / CLR', transistors: 0 },
-  ic: { title: 'Custom IC', hint: 'Reserved for later levels', transistors: 0 },
+  ic: { title: 'IC', hint: 'Vi mạch', transistors: 0 },
 };
 
 /** Input pin ids of a flip-flop, by type: [first data pin, second data pin | null]. */
@@ -84,7 +88,8 @@ export function gateExpression(type: GateType, n: number): { text: string; html:
   }
 }
 
-export function componentTitle(c: Pick<CircuitComponent, 'kind' | 'gateType' | 'inputs' | 'ffType'>) {
+export function componentTitle(c: Pick<CircuitComponent, 'kind' | 'gateType' | 'inputs' | 'ffType' | 'icId'>) {
+  if (c.kind === 'ic') return icDef(c.icId).title;
   if (c.kind === 'gate') {
     const n = gateInputCount(c);
     return `${c.gateType ?? 'AND'}${c.gateType !== 'NOT' && n > 2 ? n : ''}`;
@@ -93,7 +98,7 @@ export function componentTitle(c: Pick<CircuitComponent, 'kind' | 'gateType' | '
   return KIND_INFO[c.kind].title;
 }
 
-type Shape = Pick<CircuitComponent, 'kind' | 'bits' | 'gateType' | 'inputs' | 'ffType'>;
+type Shape = Pick<CircuitComponent, 'kind' | 'bits' | 'gateType' | 'inputs' | 'ffType' | 'icId'>;
 
 export function pinDefs(c: Shape): PinDef[] {
   switch (c.kind) {
@@ -160,8 +165,11 @@ export function pinDefs(c: Shape): PinDef[] {
       const n = clampBits(c.bits);
       return Array.from({ length: n }, (_, i) => ({ id: `D${i}`, label: `D${i}`, dx: -1, dy: i }));
     }
-    case 'ic':
-      return [];
+    case 'ic': {
+      const ic = icDef(c.icId);
+      const pin = (dx: number) => (p: IcPin) => ({ id: p.id, label: p.id, dx, dy: p.dy });
+      return [...ic.inputs.map(pin(-4)), ...ic.outputs.map(pin(4))];
+    }
   }
 }
 
@@ -201,8 +209,10 @@ export function localBounds(c: Shape): Bounds {
       return { x0: -0.7, y0: -0.7, x1: 0.7, y1: 0.7 };
     case 'readout':
       return { x0: -0.5, y0: -0.7, x1: 7.5, y1: clampBits(c.bits) - 0.3 };
-    case 'ic':
-      return { x0: -1, y0: -1, x1: 1, y1: 1 };
+    case 'ic': {
+      const h = icDef(c.icId).half;
+      return { x0: -3, y0: -h, x1: 3, y1: h };
+    }
   }
 }
 

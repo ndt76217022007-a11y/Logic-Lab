@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { CircuitComponent, ComponentKind, GateType } from '../types/circuit';
 import { KIND_INFO, gateExpression } from '../engine/componentDefs';
+import { ICS } from '../engine/ics';
 import type { Tool } from './CircuitCanvas';
 
 interface Item {
@@ -51,10 +52,12 @@ export const PLACE_KEYS: Record<string, Tool> = Object.fromEntries(
   [...ELECTRONIC, ...SEQ].filter((i) => i.key).map((i) => [i.key!, { mode: 'place', kind: i.kind, preset: i.preset, name: i.name } as Tool]),
 );
 
-type SectionId = 'tools' | 'elec' | 'gates' | 'seq';
+const CHIPS: Item[] = Object.values(ICS).map((ic) => ({ name: ic.title, kind: 'ic', glyph: '▥', preset: { icId: ic.id }, hint: ic.hint }));
+
+type SectionId = 'tools' | 'elec' | 'gates' | 'ic' | 'seq';
 const STORE = 'logic-lab:toolbox-open';
 function loadOpen(): Record<SectionId, boolean> {
-  const def = { tools: true, elec: true, gates: true, seq: true };
+  const def = { tools: true, elec: true, gates: true, ic: true, seq: true };
   try {
     return { ...def, ...(JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<Record<SectionId, boolean>>) };
   } catch {
@@ -138,6 +141,7 @@ export default function Toolbox({ tool, onTool }: Props) {
       )}
       {section('elec', 'LINH KIỆN ĐIỆN TỬ', ELECTRONIC.length, items(ELECTRONIC))}
       {section('gates', 'CỔNG LOGIC', GATES.length, items(GATES))}
+      {section('ic', 'VI MẠCH (IC)', CHIPS.length, items(CHIPS))}
       {section('seq', 'MẠCH TUẦN TỰ', SEQ.length, items(SEQ))}
     </div>
   );

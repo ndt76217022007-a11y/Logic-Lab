@@ -1,4 +1,5 @@
 // Canvas 2D renderers. The context is pre-transformed so 1 unit = 1 grid cell.
+import { icDef, type IcPin } from '../engine/ics';
 import type { CircuitComponent, NetState, Point, Wire } from '../types/circuit';
 import { clampBits, ffDataPins, gateGeometry, gateInputCount, pinsOf, rotate, worldBounds } from '../engine/componentDefs';
 import type { LiveSimulator } from '../engine/simulator';
@@ -542,10 +543,29 @@ export function drawComponent(d: DrawCtx, c: CircuitComponent, o: CompDrawOpts =
       }
       break;
     }
-    case 'ic':
-      ctx.strokeStyle = COLORS.edge;
-      ctx.strokeRect(-1, -1, 2, 2);
+    case 'ic': {
+      const ic = icDef(c.icId);
+      for (const [pins, side] of [
+        [ic.inputs, -1],
+        [ic.outputs, 1],
+      ] as const)
+        for (const p of pins) {
+          const s = ps(p.id);
+          seg(d, side * (p.activeLow ? 3.4 : 3), p.dy, side * 4, p.dy, netColor(s), 0.12, isHigh(s));
+        }
+      ctx.fillStyle = '#12162a';
+      ctx.strokeStyle = '#8b96d8';
+      ctx.lineWidth = 0.12;
+      ctx.fillRect(-3, -ic.half, 6, ic.half * 2);
+      ctx.strokeRect(-3, -ic.half, 6, ic.half * 2);
+      // notch of the DIP package
+      ctx.beginPath();
+      ctx.arc(0, -ic.half, 0.55, 0, Math.PI);
+      ctx.stroke();
+      for (const p of ic.inputs) if (p.activeLow) bubble(d, -3.2, p.dy, 0.2, '#c9d1ff');
+      for (const p of ic.outputs) if (p.activeLow) bubble(d, 3.2, p.dy, 0.2, '#c9d1ff');
       break;
+    }
   }
   ctx.restore();
 
@@ -634,6 +654,29 @@ export function drawComponent(d: DrawCtx, c: CircuitComponent, o: CompDrawOpts =
         const v = at(gateGeometry(n).outX - 0.2, -0.65);
         text(d, y === 'H' ? '1' : y === 'L' ? '0' : y, v.x, v.y, 0.85, y === 'H' ? COLORS.strong : y === 'L' ? COLORS.text : COLORS.bad);
       }
+      break;
+    }
+    case 'ic': {
+      const ic = icDef(c.icId);
+      const t = at(-0.8, 0);
+      text(d, ic.title, t.x, t.y, 0.95, '#9aa5e6');
+      const l = at(0, -ic.half - 0.6);
+      text(d, c.label ?? 'IC', l.x, l.y, 0.8, COLORS.text);
+      const row = (p: IcPin, side: 1 | -1) => {
+        const n = at(side * 2.75, p.dy);
+        const align = c.rot === 0 ? (side < 0 ? 'left' : 'right') : 'center';
+        textBar(d, p.id, n.x, n.y, 0.75, '#c9d1ff', !!p.activeLow, align);
+        const k = at(side * 3.65, p.dy - 0.42);
+        text(d, String(p.num), k.x, k.y, 0.5, COLORS.muted);
+      };
+      ic.inputs.forEach((p) => row(p, -1));
+      ic.outputs.forEach((p) => {
+        row(p, 1);
+        const y = o.ghost ? undefined : sim?.pinState(c.id, p.id)?.level;
+        if (!y) return;
+        const v = at(1.1, p.dy);
+        text(d, y === 'H' ? '1' : y === 'L' ? '0' : y, v.x, v.y, 0.8, y === 'H' ? COLORS.muted : y === 'L' ? COLORS.strong : COLORS.bad);
+      });
       break;
     }
     case 'clock': {

@@ -1,5 +1,6 @@
 // 📖 Tra bảng — docked reference directory (Vietnamese UI).
 import { useMemo, useState, type ReactNode } from 'react';
+import { table138 } from '../engine/ics';
 import type { GateType } from '../types/circuit';
 import { evalGate } from '../engine/simulator';
 import { gateExpression } from '../engine/componentDefs';
@@ -10,13 +11,14 @@ interface Props {
   onOpenSolver?: () => void;
 }
 
-type TabId = 'gates' | 'ff' | 'excite' | 'counter' | 'bool';
+type TabId = 'gates' | 'ff' | 'excite' | 'counter' | 'bool' | 'ic';
 const TABS: { id: TabId; title: string; short: string }[] = [
   { id: 'gates', title: 'Cổng Logic cơ bản', short: '1 · Cổng Logic' },
   { id: 'ff', title: 'Bảng chân trị Flip-Flop', short: '2 · Flip-Flop' },
   { id: 'excite', title: 'Bảng chuyển đổi trạng thái (Bảng kích)', short: '3 · Bảng kích' },
   { id: 'counter', title: 'Mẹo nhanh Bộ đếm', short: '4 · Bộ đếm' },
   { id: 'bool', title: 'Đại số Boolean', short: '5 · Đại số Boolean' },
+  { id: 'ic', title: 'Vi mạch (IC)', short: '6 · Vi mạch IC' },
 ];
 
 interface Entry {
@@ -547,6 +549,39 @@ function buildEntries(onLoadPreset: (id: string) => void, onOpenSolver?: () => v
       title: 'Máy tính MOD-N nhanh',
       keywords: 'may tinh mod n calculator thiet ke bo dem',
       render: () => <ModCalculator />,
+    },
+    {
+      id: 'ic-74138',
+      tab: 'ic',
+      title: '74LS138: giải mã 3 sang 8',
+      keywords: '74ls138 74138 74hc138 ic vi mach giai ma decoder demux 3 sang 8',
+      render: () => {
+        const t = table138(null);
+        return (
+          <>
+            <Table headers={t.headers} rows={t.rows.map((r) => [...r.cells, r.next])} />
+            <Note>
+              <b className="text-slate-200">Cho phép:</b> G1 = 1, <OV>G2A</OV> = 0, <OV>G2B</OV> = 0. Sai một điều kiện là cả 8 ngõ ra bằng 1. C là bit cao nhất, A là bit
+              thấp nhất.
+            </Note>
+            <Note>
+              <b className="text-slate-200">Ngõ ra tích cực mức thấp:</b> chỉ ngõ được chọn bằng 0. Mỗi ngõ ra là một minterm lấy đảo:
+            </Note>
+            <Formula>
+              <OV>Y3</OV> = <OV>m3</OV> = <OV>C̄·B·A</OV>
+            </Formula>
+            <Note>
+              <b className="text-slate-200">Tạo hàm logic:</b> đưa các Y ứng với ô f = 1 vào một cổng NAND. Ví dụ mạch cộng: S = Σ(1,2,4,7) = NAND(Y1, Y2, Y4, Y7).
+            </Note>
+            <Note>
+              <b className="text-slate-200">Số chân:</b> A 1, B 2, C 3, <OV>G2A</OV> 4, <OV>G2B</OV> 5, G1 6, Y7 7, GND 8, Y6 9, Y5 10, Y4 11, Y3 12, Y2 13, Y1 14, Y0 15, VCC
+              16.
+            </Note>
+            {preset('ls138', '74LS138')}
+            {preset('ls138fa', 'Cộng toàn phần')}
+          </>
+        );
+      },
     },
     {
       id: 'bool-1',

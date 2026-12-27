@@ -4,6 +4,7 @@ import type { LiveSimulator } from '../engine/simulator';
 import { ffDataPins, gateInputCount } from '../engine/componentDefs';
 import { ffTruthTable, gateTruthTable, type TruthTableView } from '../engine/truthTables';
 import { toBits, type CycleInfo } from '../engine/stateTracker';
+import { icDef, table138 } from '../engine/ics';
 import type { Selection } from '../engine/selection';
 
 interface Props {
@@ -52,6 +53,14 @@ export default function AnalysisPanel({ sim, circuit, selection, collapsed, onTo
     const ins = Array.from({ length: n }, (_, i) => sim.pinState(comp.id, `I${i}`)?.level === 'H');
     table = gateTruthTable(comp, ins);
     live = `OUT = ${sim.gateOut(comp.id) ? 1 : 0}`;
+  } else if (comp?.kind === 'ic') {
+    const ic = icDef(comp.icId);
+    table = {
+      title: `${ic.title} · giải mã 3 → 8`,
+      ...table138(ic.inputs.map((p) => sim.pinState(comp.id, p.id)?.level === 'H')),
+      footnote: 'Dòng sáng là trạng thái hiện tại. x = tùy ý.',
+    };
+    live = `Y0…Y7 = ${ic.outputs.map((p) => (sim.pinState(comp.id, p.id)?.level === 'H' ? 1 : 0)).join('')}`;
   }
 
   const counterIds = sim.compiled.counterFFs;

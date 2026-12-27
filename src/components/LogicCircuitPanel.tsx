@@ -52,7 +52,8 @@ export default function LogicCircuitPanel({ circuit, selection, onSelect, onChan
   // clicking a gate or LED on the canvas makes it the output under test
   const clicked = selection?.type === 'component' ? selection.id : '';
   useEffect(() => {
-    if (a.outputs.some((o) => o.id === clicked)) setPick(clicked);
+    const own = a.outputs.filter((o) => o.compId === clicked);
+    if (own.length) setPick((p) => (own.some((o) => o.id === p) ? p : own[0].id));
   }, [clicked, a]);
   const out = a.outputs.find((o) => o.id === pick) ?? a.outputs[0];
   const gateName = (id: string) => componentTitle(circuit.components.find((c) => c.id === id) ?? { kind: 'gate' });
@@ -153,7 +154,7 @@ export default function LogicCircuitPanel({ circuit, selection, onSelect, onChan
             <p className="text-slate-400">{a.problem}</p>
           ) : (
             <>
-              <div className="mb-1 text-slate-400">Ngõ ra cần kiểm tra: bấm vào cổng trên mạch, hoặc chọn ở đây</div>
+              <div className="mb-1 text-slate-400">Ngõ ra cần kiểm tra: bấm vào cổng hoặc IC trên mạch, hoặc chọn ở đây</div>
               <div className="mb-2 flex flex-wrap gap-1">
                 {a.outputs.map((o) => (
                   <button
@@ -161,11 +162,11 @@ export default function LogicCircuitPanel({ circuit, selection, onSelect, onChan
                     className={`btn px-2 ${o.id === out.id ? 'btn-on' : ''}`}
                     onClick={() => {
                       setPick(o.id);
-                      onSelect({ type: 'component', id: o.id });
+                      onSelect({ type: 'component', id: o.compId });
                     }}
                   >
                     {o.label}
-                    <span className="ml-1 text-[10px] text-slate-500">{o.kind === 'led' ? 'đèn' : gateName(o.id)}</span>
+                    <span className="ml-1 text-[10px] text-slate-500">{o.kind === 'led' ? 'đèn' : gateName(o.compId)}</span>
                   </button>
                 ))}
               </div>

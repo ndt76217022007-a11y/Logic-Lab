@@ -273,6 +273,73 @@ const one: SyncExpr = { sigs: ['ONE'] };
 const s = (x: Sig): SyncExpr => ({ sigs: [x] });
 const and = (...sigs: Sig[]): SyncExpr => ({ gate: 'AND', sigs });
 
+// ------------------------------------------------------------------ 74LS138
+// IC at (x,y): A B C at y-6,-4,-2 · G1 G2A G2B at y+2,+4,+6 (x-4) · Y0…Y7 at y-7…y+7 (x+4)
+function ls138Demo(): Circuit {
+  const ic = C('ic', 24, 14, { icId: '74LS138', label: 'IC1' });
+  const names = ['A', 'B', 'C', 'G1', 'G2A', 'G2B'];
+  const sw = [5, 8, 11, 16, 19, 22].map((y, i) => C('switch', 6, y, { label: names[i], on: names[i] === 'G1' }));
+  const leds = Array.from({ length: 8 }, (_, i) => C('led', 34 + (i % 2) * 4, 7 + 2 * i, { label: `Y${i}` }));
+  return {
+    name: '74LS138',
+    components: [ic, ...sw, ...leds],
+    wires: [
+      W([7, 5], [17, 5], [17, 8], [20, 8]),
+      W([7, 8], [16, 8], [16, 10], [20, 10]),
+      W([7, 11], [15, 11], [15, 12], [20, 12]),
+      W([7, 16], [20, 16]),
+      W([7, 19], [17, 19], [17, 18], [20, 18]),
+      W([7, 22], [17, 22], [17, 20], [20, 20]),
+      ...leds.map((l) => W([28, l.y], [l.x - 1, l.y])),
+    ],
+    probes: [],
+  };
+}
+
+/** Full adder: S = Σ(1,2,4,7), COUT = Σ(3,5,6,7), one NAND4 each on the active-LOW outputs. */
+function ls138Adder(): Circuit {
+  const ic = C('ic', 22, 14, { icId: '74LS138', label: 'IC1' });
+  const cin = C('switch', 6, 5, { label: 'CIN', on: false });
+  const b = C('switch', 6, 8, { label: 'B', on: false });
+  const a = C('switch', 6, 11, { label: 'A', on: false });
+  const s1 = C('led', 52, 9, { label: 'S' });
+  const co = C('led', 52, 19, { label: 'COUT' });
+  return {
+    name: 'CỘNG TOÀN PHẦN 74LS138',
+    components: [
+      ic,
+      a,
+      b,
+      cin,
+      C('vcc', 16, 16),
+      C('gnd', 15, 20),
+      C('gate', 44, 9, { gateType: 'NAND', inputs: 4 }),
+      C('gate', 44, 19, { gateType: 'NAND', inputs: 4 }),
+      s1,
+      co,
+    ],
+    wires: [
+      W([7, 5], [14, 5], [14, 8], [18, 8]), // CIN → A (LSB)
+      W([7, 8], [13, 8], [13, 10], [18, 10]), // B → B
+      W([7, 11], [12, 11], [12, 12], [18, 12]), // A → C (MSB)
+      W([16, 16], [18, 16]),
+      W([15, 20], [15, 18], [18, 18]),
+      W([15, 20], [18, 20]),
+      W([26, 9], [40, 9], [40, 7], [42, 7]), // Y1
+      W([26, 11], [34, 11], [34, 8], [42, 8]), // Y2
+      W([26, 15], [36, 15], [36, 10], [42, 10]), // Y4
+      W([37, 21], [37, 11], [42, 11]), // Y7 → S
+      W([26, 13], [33, 13], [33, 17], [42, 17]), // Y3
+      W([26, 17], [31, 17], [31, 18], [42, 18]), // Y5
+      W([26, 19], [32, 19], [32, 20], [42, 20]), // Y6
+      W([26, 21], [42, 21]), // Y7
+      W([48, 9], [51, 9]),
+      W([48, 19], [51, 19]),
+    ],
+    probes: [P('A', a, 'out'), P('B', b, 'out'), P('CIN', cin, 'out'), P('S', s1, 'in'), P('COUT', co, 'in')],
+  };
+}
+
 export interface PresetDef {
   id: string;
   title: string;
@@ -393,6 +460,8 @@ export const SEQUENTIAL_PRESETS: PresetDef[] = [
         inputs: [{ a: s('Q0n') }, { a: { gate: 'XOR', sigs: ['Q1', 'Q0'] } }],
       }),
   },
+  { id: 'ls138', group: 'Vi mạch (IC)', title: '74LS138 · Giải mã 3 → 8 (Y tích cực thấp)', build: ls138Demo },
+  { id: 'ls138fa', group: 'Vi mạch (IC)', title: '74LS138 · Mạch cộng toàn phần (thêm 2 NAND4)', build: ls138Adder },
   { id: 'nand', group: 'Level 1', title: 'Level 1 · 2-Transistor NAND', build: NAND_EXAMPLE },
 ];
 

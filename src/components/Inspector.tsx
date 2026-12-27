@@ -10,6 +10,8 @@ interface Props {
   selection: Selection;
   onChange: (next: Circuit, pushHistory: boolean) => void;
   onSelect: (s: Selection) => void;
+  /** Opens the circuit checker for the selected gate (absent while it is open). */
+  onCheck?: () => void;
 }
 
 function Seg<T extends string | number>({ value, options, onPick }: { value: T; options: { v: T; label: string }[]; onPick: (v: T) => void }) {
@@ -35,7 +37,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
-export default function Inspector({ circuit, selection, onChange, onSelect }: Props) {
+export default function Inspector({ circuit, selection, onChange, onSelect, onCheck }: Props) {
   if (!selection) return null;
   const remove = () => {
     onChange(removeSelection(circuit, selection), true);
@@ -180,6 +182,11 @@ export default function Inspector({ circuit, selection, onChange, onSelect }: Pr
                 onPick={(v) => update({ inputs: v })}
               />
             </Row>
+          )}
+          {onCheck && (
+            <button className="btn mb-2 w-full" onClick={onCheck} title="Bảng chân trị và biểu thức của ngõ ra cổng này">
+              🔌 Kiểm tra ngõ ra cổng này
+            </button>
           )}
           <div
             className="mb-2 rounded border border-edge bg-ink px-2 py-1 font-mono text-[12px] text-glow-amber"

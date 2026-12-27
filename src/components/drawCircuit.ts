@@ -195,6 +195,8 @@ export function drawJunction(d: DrawCtx, p: Point, color: string) {
 export interface CompDrawOpts {
   selected?: boolean;
   ghost?: boolean;
+  /** Default name (U1, U2…) shown when the part has no label. */
+  name?: string;
   hoverPin?: string | null;
 }
 
@@ -620,7 +622,17 @@ export function drawComponent(d: DrawCtx, c: CircuitComponent, o: CompDrawOpts =
       text(d, `${type}${type !== 'NOT' && n > 2 ? n : ''}`, p.x, p.y, type.length > 3 ? 0.62 : 0.7, '#9aa5e6');
       if (c.label) {
         const l = at(0.4, -half - 0.55);
-        text(d, c.label, l.x, l.y, 0.7, COLORS.muted);
+        text(d, c.label, l.x, l.y, 0.7, COLORS.text);
+      } else if (o.name) {
+        // default names go inside the body, clear of neighbouring gates and wires
+        const l = type === 'NOT' ? at(0.9, -1.15) : at(0.35, 0.8);
+        text(d, o.name, l.x, l.y, 0.7, COLORS.text);
+      }
+      // live output value next to the output pin
+      const y = o.ghost ? undefined : sim?.pinState(c.id, 'OUT')?.level;
+      if (y) {
+        const v = at(gateGeometry(n).outX - 0.2, -0.65);
+        text(d, y === 'H' ? '1' : y === 'L' ? '0' : y, v.x, v.y, 0.85, y === 'H' ? COLORS.strong : y === 'L' ? COLORS.text : COLORS.bad);
       }
       break;
     }

@@ -1,7 +1,9 @@
 // 🔌 Mạch A B C — build a gate circuit fed by vertical A, B, C wires (by hand or
 // from an expression) and check it: truth table, expression, minimal form.
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { Circuit } from '../types/circuit';
+import { componentTitle } from '../engine/componentDefs';
+import type { Selection } from '../engine/selection';
 import ExprView from '../boolean/ExprView';
 import { analyzeCircuit, type OutVal } from '../boolean/circuitCheck';
 import { blankBoard, buildLogicCircuit } from '../boolean/circuitGen';
@@ -9,6 +11,8 @@ import { MAX_VARS, bitsOf, evalNode, flatten, parse, solve, sortVars, toText, va
 
 interface Props {
   circuit: Circuit;
+  selection: Selection;
+  onSelect: (s: Selection) => void;
   onChange: (next: Circuit, pushHistory: boolean) => void;
   onLoadCircuit: (c: Circuit) => void;
   onClose: () => void;
@@ -37,7 +41,7 @@ const COLOR: Record<OutVal, string> = {
   '~': 'text-glow-red',
 };
 
-export default function LogicCircuitPanel({ circuit, onChange, onLoadCircuit, onClose }: Props) {
+export default function LogicCircuitPanel({ circuit, selection, onSelect, onChange, onLoadCircuit, onClose }: Props) {
   const [expr, setExpr] = useState("A'B + BC'");
   const [target, setTarget] = useState('');
   const [pick, setPick] = useState('');
@@ -45,7 +49,13 @@ export default function LogicCircuitPanel({ circuit, onChange, onLoadCircuit, on
 
   const deferred = useDeferredValue(circuit);
   const a = useMemo(() => analyzeCircuit(deferred), [deferred]);
+  // clicking a gate or LED on the canvas makes it the output under test
+  const clicked = selection?.type === 'component' ? selection.id : '';
+  useEffect(() => {
+    if (a.outputs.some((o) => o.id === clicked)) setPick(clicked);
+  }, [clicked, a]);
   const out = a.outputs.find((o) => o.id === pick) ?? a.outputs[0];
+  const gateName = (id: string) => componentTitle(circuit.components.find((c) => c.id === id) ?? { kind: 'gate' });
   const vars = a.inputs.map((i) => i.label);
   const sol = useMemo(() => (out && out.values.every((v) => v === '0' || v === '1') ? solve(vars, out.values as Val[]) : null), [out]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -143,16 +153,28 @@ export default function LogicCircuitPanel({ circuit, onChange, onLoadCircuit, on
             <p className="text-slate-400">{a.problem}</p>
           ) : (
             <>
-              {a.outputs.length > 1 && (
-                <div className="mb-2 flex flex-wrap items-center gap-1">
-                  Ngõ ra:
-                  {a.outputs.map((o) => (
-                    <button key={o.id} className={`btn px-2 ${o.id === out.id ? 'btn-on' : ''}`} onClick={() => setPick(o.id)}>
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="mb-1 text-slate-400">Ngõ ra cần kiểm tra: bấm vào cổng trên mạch, hoặc chọn ở đây</div>
+              <div className="mb-2 flex flex-wrap gap-1">
+                {a.outputs.map((o) => (
+                  <button
+                    key={o.id}
+                    className={`btn px-2 ${o.id === out.id ? 'btn-on' : ''}`}
+                    onClick={() => {
+                      setPick(o.id);
+                      onSelect({ type: 'component', id: o.id });
+                    }}
+                  >
+                    {o.label}
+                    <span className="ml-1 text-[10px] text-slate-500">{o.kind === 'led' ? 'đèn' : gateName(o.id)}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mb-2 rounded border border-edge bg-ink px-2 py-1 font-mono text-[14px]">
+                {a.inputs.map((i, k) => `${i.label}=${bitsOf(live, vars.length)[k]}`).join(' ')} →{' '}
+                <b className={COLOR[out.values[live]]}>
+                  {out.label} = {out.values[live]}
+                </b>
+              </div>
               {a.warnings.map((w, i) => (
                 <p key={i} className="mb-1 text-glow-amber">
                   ⚠ {w}
@@ -172,7 +194,7 @@ export default function LogicCircuitPanel({ circuit, onChange, onLoadCircuit, on
                   <ExprView node={sol.sop.expr} />
                 </div>
               ) : out.values.every((v) => v === 'Z') ? (
-                <p className="mb-2 text-slate-400">Đèn {out.label} chưa được nối. Đặt cổng rồi kéo dây từ ngõ ra của cổng tới đèn để xem kết quả.</p>
+                <p className="mb-2 text-slate-400">Đèn {out.label} chưa được nối. Kéo dây từ ngõ ra của cổng tới đèn, hoặc bấm vào một cổng để kiểm tra riêng cổng đó.</p>
               ) : (
                 <p className="mb-2 text-glow-red">
                   Ngõ ra có giá trị không xác định: Z = chưa nối tới nguồn nào, X = hai ngõ ra nối chung bị chập, ~ = mạch dao động không ổn định.

@@ -47,6 +47,10 @@ export default function HelpPanel({ onClose, onOpenReference }: { onClose: () =>
             thúc.
           </p>
           <p>
+            <b>Xem ngõ ra của một cổng:</b> số 0/1 hiện ngay cạnh chân ra; mở <b>🔌 Mạch A B C</b> (<K>M</K>) rồi bấm vào cổng để có bảng chân trị và biểu
+            thức của riêng cổng đó.
+          </p>
+          <p>
             <b>Chọn nhiều:</b> kéo khung từ chỗ trống bao quanh các linh kiện, hoặc <K>Shift</K>+bấm từng cái (bấm lại để bỏ), <K>Ctrl</K>+<K>A</K> chọn hết.
             Kéo một cái trong nhóm để di chuyển cả nhóm.
           </p>

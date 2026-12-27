@@ -222,8 +222,11 @@ export default function CircuitCanvas(props: Props) {
         drawJunction(d, j, netColor(wire ? sim.current.wireState(wire.id) : undefined));
       }
     }
+    let gateNo = 0;
     for (const c of P.circuit.components) {
+      if (c.kind === 'gate') gateNo++;
       drawComponent(d, c, {
+        name: c.kind === 'gate' ? `U${gateNo}` : undefined,
         selected: sel.components.has(c.id),
         hoverPin: hv?.pin?.componentId === c.id ? hv.pin.pinId : null,
       });

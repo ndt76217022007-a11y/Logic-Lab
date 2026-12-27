@@ -253,7 +253,7 @@ export default function App() {
               ticksPerSecond={tps}
             />
             <Toolbox tool={tool} onTool={setTool} />
-            <Inspector circuit={circuit} selection={selection} onChange={onChange} onSelect={setSelection} />
+            <Inspector circuit={circuit} selection={selection} onChange={onChange} onSelect={setSelection} onCheck={dock === 'logic' ? undefined : () => toggleDock('logic')} />
           </div>
           <TimingDiagram
             sim={sim}
@@ -284,7 +284,7 @@ export default function App() {
             }}
           />
         )}
-        {dock === 'logic' && <LogicCircuitPanel circuit={circuit} onChange={onChange} onLoadCircuit={replace} onClose={() => setDock('none')} />}
+        {dock === 'logic' && <LogicCircuitPanel circuit={circuit} selection={selection} onSelect={setSelection} onChange={onChange} onLoadCircuit={replace} onClose={() => setDock('none')} />}
         {dock === 'ex' && <ExercisePanel circuit={circuit} onLoadCircuit={replace} onLoadPreset={loadPreset} onClose={() => setDock('none')} />}
         <AnalysisPanel
           sim={sim}
